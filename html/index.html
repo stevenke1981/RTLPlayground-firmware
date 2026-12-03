@@ -394,7 +394,7 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="ps_limit">Address limit</th><th data-i18n="ps_learned">Learned</th><th></th></tr></thead>
           <tbody></tbody></table></div>
         <div style="margin-top:10px"><button class="ctl pri" id="psapply" data-i18n="c_apply">Apply</button></div>
-        <p class="small mut" style="margin-top:8px" data-i18n="ps_hint">Empty means no limit. Changing a limit clears the addresses learned on that port.</p>
+        <p class="small mut" style="margin-top:8px" data-i18n="ps_hint">Empty means no limit. Changing a limit clears the addresses learned on that port. What the switch does with frames from further addresses is not yet tested: they may be dropped, so do not set a limit on the port you manage the switch through.</p>
       </div>
     </section>
 
