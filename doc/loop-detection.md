@@ -45,12 +45,22 @@ other commands, so `loopdet on` is restored after a reboot.
 - `GET /loop.json` gives the same data, see [api.md](api.md).
 
 ## Not yet verified on hardware
-- Delivery of the probe back to the CPU. The receive path (`loop_in()`) assumes
-  the switch passes `0x9000` frames to the CPU. Until this is measured, "no
-  detection" does not prove that there is no loop.
-- Detection time and the effect on traffic of a blocked port in a real loop.
+- A loop through other switches, and probes that cross a VLAN-tagged path.
+- Behaviour with more than one loop at once.
 - Only the arrival port is blocked. The other end of the loop is not blocked
   directly.
+
+Measured on an SR-S25G2206F running 9b92a3a, 2026-12-04, with one cable
+between ports 2 and 3. Settings were `loopdet interval 2` and `loopdet recover 0`,
+with broadcast and multicast storm control at 100 pps on ports 2 and 3 as a
+safety net:
+- **Probe delivery:** the probes reach the CPU (`loop_in()` works).
+- **Detection:** after `stp off`, port 3 was blocked within 2.3 s and 1.8 s in
+  two runs.
+- **Holding:** while port 3 stayed blocked for 10 s, ports 2 and 3 each
+  counted about 5 packets. The management page answered in 38-68 ms the whole
+  time.
+- **STP alone:** with STP on, RSTP blocked port 3 itself (backup role).
 ## 變更歷史
 | 日期 | 內容 |
 |------|------|
