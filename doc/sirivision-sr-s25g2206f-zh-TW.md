@@ -21,6 +21,7 @@
 | 1875967 | 新增繁體中文（台灣用語）網頁介面 `LANG.tw`，共 386 個字串。瀏覽器語言為 zh-TW、zh-HK、zh-MO、zh-Hant* 時自動選用。 |
 | 5957472 | 網頁設定編輯器認得 `mac xx:xx:xx:xx:xx:xx` 指令（僅限單播位址）；存檔時新的 `mac` 行會取代舊的。 |
 | 197bbd9 | SFP 資訊新增「波長（TX）」，讀自模組 EEPROM（A0h 60–61）。`ports.json` 新增 `sfp_wl`、`sfp_tech`。使用 BiDi 單芯模組時，可用來確認兩端的發射波長是否互補。 |
+| 8bb1020 | 依模組 EEPROM 內的門檻（A2h 0–39），把溫度、電壓、偏壓、TX／RX 功率各自標示為「正常／警告／警報」，並列出正常範圍；另新增「接頭」（SC/LC/DAC…）與「傳輸距離」（A0h 2、14–19）。 |
 
 映像從 Actions 的 artifact `rtlplayground-SIRIVISION_SR_S25G2206F` 下載：
 
