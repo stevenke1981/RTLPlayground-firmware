@@ -316,6 +316,23 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="stp_crx">BPDUs received</th><th data-i18n="stp_ctx">BPDUs sent</th><th data-i18n="stp_ctrx">TC received</th><th data-i18n="stp_cttx">TC sent</th><th data-i18n="stp_cage">Last BPDU [s]</th></tr></thead>
           <tbody></tbody></table></div></details>
       </div>
+      <div class="card"><h2><span data-i18n="ld_title">Loop detection</span></h2>
+        <label class="row"><span class="lb" data-i18n="ld_enable">Enable</span>
+          <span class="switch"><input type="checkbox" id="ldon"><i></i></span></label>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:10px">
+          <label><span class="small mut" data-i18n="ld_interval">Probe interval (s)</span><br><input class="in sm" id="ldint" type="number" required min="1" max="60"></label>
+          <label><span class="small mut" data-i18n="ld_recover">Release blocked port after (s)</span><br><input class="in sm" id="ldrec" type="number" required min="0" max="3600"></label>
+        </div>
+        <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap">
+          <button class="ctl pri" id="ldapply" data-i18n="c_apply">Apply</button>
+          <button class="ctl" id="ldclear" data-i18n="ld_clear">Release all</button>
+        </div>
+        <p class="small mut" style="margin-top:8px" data-i18n="ld_recover_hint">0 keeps the port blocked until its link drops or you release it</p>
+        <p class="small mut" id="ldnote" style="display:none;margin-top:6px" data-i18n="ld_stp_note">Inactive while spanning tree is enabled</p>
+        <div class="scrollx"><table class="t" id="ldtable">
+          <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="ld_state">State</th><th data-i18n="ld_count">Detections</th><th data-i18n="ld_left">Release in (s)</th></tr></thead>
+          <tbody></tbody></table></div>
+      </div>
     </section>
 
     <section class="tab" id="tab-stats">
@@ -355,6 +372,22 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         <div class="scrollx"><table class="t" id="l2table">
           <thead><tr><th data-sort="pport"><span data-i18n="c_port">Port</span><span class="arrow"></span></th><th data-sort="mac">MAC<span class="arrow"></span></th><th data-sort="vlan">VLAN<span class="arrow"></span></th><th data-sort="stat"><span data-i18n="c_type">Type</span><span class="arrow"></span></th><th></th></tr></thead>
           <tbody></tbody></table></div>
+      </div>
+      <div class="card"><h2><span data-i18n="l2_static_h">Static entries</span></h2>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end">
+          <label><span class="small mut">MAC</span><br><input class="in" id="l2smac" placeholder="aa:bb:cc:dd:ee:ff" size="18"></label>
+          <label><span class="small mut" data-i18n="v_vid">VLAN ID</span><br><input class="in sm" id="l2svid" type="number" required min="1" max="4094" value="1"></label>
+          <label><span class="small mut" data-i18n="c_port">Port</span><br><select class="in" id="l2sport"></select></label>
+          <button class="ctl pri" id="l2sadd" data-i18n="l2_add">Add static entry</button>
+        </div>
+      </div>
+      <div class="card"><h2 data-i18n="l2_age">Ageing time</h2>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <input class="in sm" id="l2age" type="number" required min="10" max="13107">
+          <span class="small mut" data-i18n="l2_age_unit">seconds</span>
+          <button class="ctl pri" id="l2ageset" data-i18n="l2_age_set">Set</button>
+        </div>
+        <p class="small mut" style="margin-top:8px" data-i18n="l2_age_hint">Learned addresses are forgotten after this time without traffic</p>
       </div>
     </section>
 

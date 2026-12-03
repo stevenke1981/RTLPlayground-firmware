@@ -11,8 +11,10 @@ The following endpoints are supported:
  * /information.json
  * /isolation.json
  * /l2.json
+ * /l2cfg.json
  * /lag.json
  * /lldp.json
+ * /loop.json
  * /mirror.json
  * /ports.json
  * /stp.json
@@ -208,6 +210,18 @@ List of MAC addresses
 | `lag` | The LAG number it applies to (0 if none)
 | `idx` | Internal mac address table index
 
+Static entries (`type` `s`) are added with `l2 static <mac> <vid> <port>` and removed with `l2 static <mac> <vid> d`. The add form is saved in the startup configuration, and adding the same MAC and VLAN again replaces that line. The delete form removes the line from the configuration.
+
+## l2cfg
+```json
+{"age":300,"ageraw":"0x000005dc"}
+```
+
+| Property | Description
+|----------|------------
+| `age` | MAC address ageing time in seconds, set with `l2 age <seconds>` (10 to 13107)
+| `ageraw` | Value of the ageing register, hexadecimal. The register holds `age` times 5; this factor is not yet verified on hardware
+
 ## lag
 ```json
 {
@@ -279,6 +293,29 @@ Object representing static and LACP lags
 | `port` | Physical port number
 | `name` | The name of the port
 | `permitted` | if true, the switch transmits LLDPBUs on this port, if false it does not
+
+
+## loop
+```json
+{
+    "on":false,"interval":5,"recover":60,"stp":false,
+    "ports":[
+        {"port":1,"blocked":false,"count":0,"left":0},
+        ...
+    ]
+}
+```
+| Property | Description
+|----------|------------
+| `on` | Loop detection enabled (`loopdet on` / `loopdet off`)
+| `interval` | Seconds between probe frames (`loopdet interval`)
+| `recover` | Seconds before a blocked port is released; 0 keeps it blocked until link down or `loopdet clear` (`loopdet recover`)
+| `stp` | true while spanning tree is enabled; loop detection does nothing then
+| `ports` | Array of per-port state
+| `ports[].port` | Physical port number
+| `ports[].blocked` | true while loop detection holds the port in discarding state
+| `ports[].count` | Number of loops detected on the port
+| `ports[].left` | Seconds until the port is released (0 when not timed)
 
 
 ## mirror

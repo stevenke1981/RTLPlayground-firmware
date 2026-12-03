@@ -23,6 +23,9 @@ N_COUNTERS = 52
 VLAN_MAX_ID = 4094
 L2_MAX_TRANSFER = 5
 
+class CommandError(Exception):
+    """A command the firmware answers with 400 (parse or range error)."""
+
 ROOT = Path.cwd().resolve()
 
 machine_config = {
@@ -51,6 +54,10 @@ state = {
         64: {"active": True, "name": "sixtyFour", "untagged": [1], "tagged": [2], "pvid":[1]}
     },
     "cmd_history": [],
+    "l2_age": 300,
+    "loop_on": False,
+    "loop_interval": 5,
+    "loop_recover": 60,
     "mgmt_vlan": 1,
     "lacp_enabled": True,
     "lags": [
@@ -106,7 +113,9 @@ class Handler(SimpleHTTPRequestHandler):
             "/information.json": self._api_information,
             "/isolation.json": self._api_isolation,
             "/l2.json": lambda: self._api_l2(query),
+            "/l2cfg.json": self._api_l2cfg,
             "/lldp.json": self._api_lldp,
+            "/loop.json": self._api_loop,
             "/lag.json": self._api_lag,
             "/mirror.json": self._api_mirror,
             "/ports.json": self._api_ports,
@@ -245,7 +254,10 @@ class Handler(SimpleHTTPRequestHandler):
             command = self._read_raw()
             state["cmd_history"].append(command)
             vprint(f"Received command: '{command}'")
-            response, missing = self.parse_cmd(command.strip())
+            try:
+                response, missing = self.parse_cmd(command.strip())
+            except CommandError as err:
+                return self._send(400, f"{err}\n".encode())
 
             if missing:
                 return self._send(501, f"httpd_sim: no handler for {' '.join(missing)}\n".encode())
@@ -354,6 +366,8 @@ class Handler(SimpleHTTPRequestHandler):
             "ntp": self._parse_ntp,
             "lag": self._parse_lag,
             "laghash": self._parse_laghash,
+            "l2": self._parse_l2,
+            "loopdet": self._parse_loopdet,
         }
 
     def remove_vlan(self, id):
@@ -792,6 +806,87 @@ class Handler(SimpleHTTPRequestHandler):
                 "idx": f"{entry['idx']:04x}",
             })
         return result
+
+    def _parse_l2(self, pieces):
+        if len(pieces) >= 2 and pieces[1] == "static":
+            return self._parse_l2_static(pieces[2:])
+        if len(pieces) >= 2 and pieces[1] == "age":
+            return self._parse_l2_age(pieces[2:])
+        return None
+
+    def _parse_l2_static(self, args):
+        global l2_entries
+        if len(args) != 3:
+            raise CommandError("usage: l2 static <mac> <vid> <port>|d")
+        mac = args[0].lower()
+        if not re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", mac) or int(mac[:2], 16) & 1:
+            raise CommandError("not a unicast MAC address")
+        if not (args[1].isdigit() and 1 <= int(args[1]) <= VLAN_MAX_ID):
+            raise CommandError("VLAN ID must be 1-%d" % VLAN_MAX_ID)
+        vid = int(args[1])
+
+        def same_key(entry):
+            return entry["mac"] == mac and int(entry["vlan"], 16) == vid
+
+        if args[2] == "d":
+            l2_entries = [e for e in l2_entries if not (same_key(e) and e["type"] == "s")]
+            return None
+        if not (args[2].isdigit() and 1 <= int(args[2]) <= PORTS):
+            raise CommandError("port must be 1-%d" % PORTS)
+        # Adding replaces a learned or static entry with the same MAC and VLAN.
+        l2_entries = [e for e in l2_entries if not same_key(e)]
+        idx = max((e["idx"] for e in l2_entries), default=0) + 0x10
+        l2_entries.append({"mac": mac, "vlan": f"{vid:03x}", "type": "s",
+                           "port": int(args[2]), "idx": idx})
+        return None
+
+    def _parse_l2_age(self, args):
+        global state
+        if not args:
+            age = state["l2_age"]
+            return f"L2 age: {age} s (raw 0x{age * 5:08x})".encode()
+        if len(args) != 1 or not args[0].isdigit() or not 10 <= int(args[0]) <= 13107:
+            raise CommandError("usage: l2 age <10-13107>")
+        state["l2_age"] = int(args[0])
+        return None
+
+    def _parse_loopdet(self, pieces):
+        global state
+        args = pieces[1:]
+        if not args:
+            return (f"Loop detection {'on' if state['loop_on'] else 'off'}, "
+                    f"interval {state['loop_interval']} s, "
+                    f"recover {state['loop_recover']} s").encode()
+        if args in (["on"], ["off"]):
+            state["loop_on"] = args[0] == "on"
+            return None
+        if args == ["clear"]:
+            return None
+        if len(args) == 2 and args[0] == "interval" and args[1].isdigit() and 1 <= int(args[1]) <= 60:
+            state["loop_interval"] = int(args[1])
+            return None
+        if len(args) == 2 and args[0] == "recover" and args[1].isdigit():
+            value = int(args[1])
+            if value == 0 or 10 <= value <= 3600:
+                state["loop_recover"] = value
+                return None
+        raise CommandError("usage: loopdet [on|off|interval <1-60>|recover <0|10-3600>|clear]")
+
+    def _api_l2cfg(self):
+        age = state["l2_age"]
+        return {"age": age, "ageraw": f"0x{age * 5:08x}"}
+
+    def _api_loop(self):
+        return {
+            "on": state["loop_on"],
+            "interval": state["loop_interval"],
+            "recover": state["loop_recover"],
+            "stp": self._api_stp()["on"],
+            "ports": [
+                {"port": p, "blocked": False, "count": 0, "left": 0}
+                for p in range(1, PORTS + 1)
+            ],
+        }
 
     def _api_cmd_log(self):
         global state

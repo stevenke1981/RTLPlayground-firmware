@@ -208,6 +208,10 @@ var CONF_CMDS = [
     /^igmp\s+(on|off)$/,
     /^mtu\s+\d+\s+\d+$/,
     /^lldp\s+(on|off)$/,
+    /^l2\s+static\s+[0-9a-f][02468ace]([:-][0-9a-f]{2}){5}\s+\d{1,4}\s+\d$/i,
+    /^l2\s+static\s+[0-9a-f]{2}([:-][0-9a-f]{2}){5}\s+\d{1,4}\s+d$/i,
+    /^l2\s+age\s+\d{2,5}$/,
+    /^loopdet\s+(on|off)$/, /^loopdet\s+(interval|recover)\s+\d{1,4}$/,
     /^bw\s+(in|out)\s+\d+\s+\S+$/,
     /^storm\s+\d+\s+(bcast|mcast|ucast|umcast)\s+(off|\d+\s+(pps|kbps))$/,
 ];
@@ -1438,7 +1442,71 @@ $("stpen").addEventListener("change", function() {
 $("stpcntd").addEventListener("toggle", function() {
     if (this.open) stpLoad()
 });
-var stpPoller = new Poller(stpLoad, 3000);
+var ldLast = {
+    on: false,
+    interval: 5,
+    recover: 60
+};
+
+function loopLoad() {
+    return getJSON("/loop.json").then(function(L) {
+        ldLast = {
+            on: L.on,
+            interval: L.interval,
+            recover: L.recover
+        };
+        if (document.activeElement !== $("ldon")) $("ldon").checked = L.on;
+        if (document.activeElement !== $("ldint")) $("ldint").value = L.interval;
+        if (document.activeElement !== $("ldrec")) $("ldrec").value = L.recover;
+        $("ldnote").style.display = L.stp ? "" : "none";
+        loopTable(L);
+    });
+}
+
+function loopTable(L) {
+    var tb = $("ldtable").tBodies[0];
+    tb.innerHTML = "";
+    L.ports.forEach(function(p) {
+        var tr = tb.insertRow();
+        tr.insertCell().textContent = p.port;
+        tr.insertCell().appendChild(p.blocked ?
+            h("span", {
+                class: "badge bad",
+                text: t("ld_blocked")
+            }) :
+            h("span", {
+                class: "badge ok",
+                text: t("ld_ok")
+            }));
+        tr.insertCell().textContent = p.count;
+        tr.insertCell().textContent = p.blocked && L.recover ? p.left : "-";
+    });
+}
+
+function loopApply() {
+    var iv = $("ldint"),
+        rc = $("ldrec"),
+        rv = Number(rc.value),
+        cmds = [];
+    rc.setCustomValidity(rc.value === "0" || (rv >= 10 && rv <= 3600) ? "" : t("ld_range"));
+    if (!iv.reportValidity() || !rc.reportValidity()) return;
+    if (Number(iv.value) !== ldLast.interval) cmds.push("loopdet interval " + Number(iv.value));
+    if (rv !== ldLast.recover) cmds.push("loopdet recover " + rv);
+    if ($("ldon").checked !== ldLast.on) cmds.push("loopdet " + ($("ldon").checked ? "on" : "off"));
+    if (!cmds.length) {
+        toast(t("ld_nochange"));
+        return;
+    }
+    postCmds(cmds).then(loopLoad).catch(function() {});
+}
+$("ldapply").addEventListener("click", loopApply);
+$("ldclear").addEventListener("click", function() {
+    postCmd("loopdet clear").then(loopLoad).catch(function() {});
+});
+
+var stpPoller = new Poller(function() {
+    return Promise.all([stpLoad(), loopLoad()]);
+}, 3000);
 tabHooks.stp = {
     enter: function() {
         stpPoller.start()
@@ -2081,7 +2149,8 @@ function l2Render() {
             text: "\u2715",
             title: t("l2_del_t"),
             onclick: function() {
-                getJSON("/l2_del.json?idx=" + e.idx).then(function() {
+                var del = e.stat ? postCmd("l2 static " + e.mac + " " + e.vlan + " d") : getJSON("/l2_del.json?idx=" + e.idx);
+                del.then(function() {
                     l2Rows = l2Rows.filter(function(x) {
                         return x !== e
                     });
@@ -2111,10 +2180,47 @@ $("l2flush").addEventListener("click", function() {
         }).catch(function() {});
     });
 });
+function buildL2Static() {
+    var sel = $("l2sport");
+    if (sel.options.length) return;
+    for (var p = 1; p <= S.n; p++) sel.appendChild(h("option", {
+        value: p,
+        text: t("c_port") + " " + p
+    }));
+}
+
+function l2CfgLoad() {
+    return getJSON("/l2cfg.json").then(function(c) {
+        if (document.activeElement !== $("l2age")) $("l2age").value = c.age;
+    }).catch(function() {
+        toast(t("l2_failed"), "err");
+    });
+}
+
+$("l2sadd").addEventListener("click", function() {
+    var mac = $("l2smac").value.trim().toLowerCase().replace(/-/g, ":"),
+        vid = $("l2svid");
+    if (!/^[0-9a-f][02468ace](:[0-9a-f]{2}){5}$/.test(mac)) {
+        toast(t("l2_badmac"), "err");
+        return;
+    }
+    if (!vid.reportValidity()) return;
+    postCmd("l2 static " + mac + " " + Number(vid.value) + " " + $("l2sport").value).then(function() {
+        $("l2smac").value = "";
+        l2Fetch();
+    }).catch(function() {});
+});
+$("l2ageset").addEventListener("click", function() {
+    var age = $("l2age");
+    if (!age.reportValidity()) return;
+    postCmd("l2 age " + Number(age.value)).then(l2CfgLoad).catch(function() {});
+});
 tabHooks.l2 = {
     enter: function() {
         needPorts(function() {
-            l2Fetch()
+            buildL2Static();
+            l2Fetch();
+            l2CfgLoad();
         })
     },
     leave: function() {
@@ -3251,8 +3357,9 @@ var CONF_OVERWRITE = [
     /^stp\s+(prio|hello|maxage|fwd|txhold|version|pathcost|bpdu)\b/,
     /^stp\s+(port\s+\d{1,2}|lag\s+[1-4])\s+(edge|cost|prio|guard|filter|p2p)\b/,
     /^igmp\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
+    /^l2 static [0-9a-f:]{17} \d{1,4}/, /^l2 age\b/, /^loopdet (interval|recover)\b/,
 ];
-var CONF_TOGGLE = [/^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
+var CONF_TOGGLE = [/^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/, /^(loopdet)\s+(on|off)$/];
 
 function mergeConf(base, texts) {
     var conf = base.slice();
@@ -3273,6 +3380,13 @@ function mergeConf(base, texts) {
             }
             if ((m = line.match(/^lag (\d) d$/))) {
                 drop(new RegExp("^lag(hash)? " + m[1] + "( |$)"));
+                return;
+            }
+            if (/^l2 static /.test(line)) line = line.replace(/^(l2 static )(\S+)/, function(s, pre, mac) {
+                return pre + mac.toLowerCase().replace(/-/g, ":");
+            });
+            if ((m = line.match(/^l2 static ([0-9a-f:]{17}) (\d{1,4}) d$/))) {
+                drop(new RegExp("^l2 static " + m[1] + " " + m[2] + " "));
                 return;
             }
             if ((m = line.match(/^eee (on|off)(?: (\d{1,2}))?(?: (?:100m|1g|2g5))?$/))) {
