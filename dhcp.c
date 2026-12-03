@@ -17,6 +17,23 @@ __xdata struct dhcp_state dhcp_state;
 static __xdata struct timer dhcp_second;
 __xdata uip_ipaddr_t server;
 
+/* The address, netmask and gateway in use when the client was started, which
+ * is the static configuration. The switch goes back to them when it loses its
+ * lease, so it stays reachable on the network it was configured for. Kept out
+ * of struct dhcp_state, which is also the appstate of every UDP connection. */
+static __xdata uip_ipaddr_t fb_host, fb_mask, fb_gw;
+__xdata uint8_t dhcp_bound;
+static __xdata uint32_t lease_left;	/* seconds; 0xffffffff never expires */
+static __xdata uint8_t verify_left;	/* seconds left to confirm the lease */
+
+/* After a port loses its link, the switch may be on another network now.
+ * It asks the server to confirm the lease, every DHCP_VERIFY_RETRY seconds,
+ * and gives the lease up when no ACK arrives within DHCP_VERIFY_SECS. The
+ * window allows for RSTP to converge on a redundant path. */
+#define DHCP_VERIFY_SECS	30
+#define DHCP_VERIFY_RETRY	5
+#define DHCP_LEASE_INFINITE	0xffffffffUL
+
 #define DHCP_HW_TYPE_ETH	1
 
 #define DHCP_SUBNET_MASK 	1
@@ -35,6 +52,7 @@ __xdata uip_ipaddr_t server;
 #define DHCP_MESSAGE_OFFER	2
 #define DHCP_MESSAGE_REQUEST	3
 #define DHCP_MESSAGE_ACK	5
+#define DHCP_MESSAGE_NAK	6
 #define DHCP_LEASE 		51
 #define DHCP_LEASE_LEN		4
 #define DHCP_RENEWAL 		58
@@ -222,7 +240,53 @@ void dhcp_send_request(void)
 	uip_udp_send(sizeof(struct dhcp_pkt) + dhcp_state.opt_ptr);
 	dhcp_state.state = DHCP_REQUEST_SENT;
 	timer_set(&dhcp_second, SYS_TICK_HZ);
-	dhcp_state.dhcp_timer = 30; // Timeout for request
+	dhcp_state.dhcp_timer = verify_left ? DHCP_VERIFY_RETRY : 30; // Timeout for request
+}
+
+
+/* Give the lease up: go back to the static configuration and look for a
+ * server again. The DISCOVER goes out on the next pass of dhcp_callback(). */
+static void dhcp_fallback(void)
+{
+	if (dhcp_bound) {
+		uip_ipaddr_copy(uip_hostaddr, fb_host);
+		uip_ipaddr_copy(uip_netmask, fb_mask);
+		uip_ipaddr_copy(uip_draddr, fb_gw);
+		print_string("DHCP lease lost, back to ");
+		dhcp_print_ip((__xdata uint8_t *)uip_hostaddr);
+		write_char('\n');
+	}
+	dhcp_bound = 0;
+	verify_left = 0;
+	lease_left = 0;
+	dhcp_state.lease = dhcp_state.renewal = dhcp_state.rebind = 0;
+	dhcp_state.current_ip[0] = dhcp_state.current_ip[1] = dhcp_state.current_ip[2] = dhcp_state.current_ip[3] = 0;
+	dhcp_state.dhcp_timer = 1;
+	dhcp_state.state = DHCP_START;
+}
+
+
+/* Once a second: count the lease and the confirmation window down.
+ * Returns 1 when the lease was given up. */
+static uint8_t dhcp_lease_tick(void)
+{
+	if (!dhcp_bound)
+		return 0;
+	if (verify_left) {
+		verify_left--;
+		if (!verify_left) {
+			dhcp_fallback();
+			return 1;
+		}
+	}
+	if (lease_left != DHCP_LEASE_INFINITE) {
+		lease_left--;
+		if (!lease_left) {
+			dhcp_fallback();
+			return 1;
+		}
+	}
+	return 0;
 }
 
 
@@ -320,6 +384,11 @@ void parse_dhcp(void)
 		print_string("DHCP offer received for IP "); dhcp_print_ip(dhcp_state.current_ip);
 		write_char('\n');
 		dhcp_send_request();
+	} else if (DHCP_OPT[dhcp_state.opt_ptr] == DHCP_MESSAGE_NAK) {
+		/* The server refuses the address, for example because the switch
+		 * now sits on another network: RFC 2131 says start over. */
+		print_string("DHCP NAK\n");
+		dhcp_fallback();
 	} else if (DHCP_OPT[dhcp_state.opt_ptr++] == DHCP_MESSAGE_ACK) {
 		parse_opts();
 		print_string("DHCP ACK, our IP is "); dhcp_print_ip(dhcp_state.current_ip);
@@ -347,6 +416,9 @@ void parse_dhcp(void)
 		if (!dhcp_state.renewal)
 			dhcp_state.renewal = 60;
 		dhcp_state.state = DHCP_LEASING;
+		dhcp_bound = 1;
+		verify_left = 0;
+		lease_left = dhcp_state.lease ? dhcp_state.lease : DHCP_LEASE_INFINITE;
 		timer_set(&dhcp_second, SYS_TICK_HZ);
 		dhcp_state.dhcp_timer = dhcp_state.renewal > 0xffff ? 0xffff : dhcp_state.renewal;
 	}
@@ -359,8 +431,17 @@ void dhcp_start(void) __banked
 	 * the next free slot while the old one keeps port 68, and dhcp_callback()
 	 * matches on that port rather than on the connection, so every leftover
 	 * runs the state machine too and the timers count down once per socket. */
-	if (dhcp_state.state != DHCP_OFF)
-		dhcp_stop();
+	if (dhcp_state.state != DHCP_OFF) {
+		/* Not dhcp_stop(): a lease in use stays, with its fallback */
+		uip_udp_remove(dhcp_state.conn);
+	} else {
+		/* Not running yet: what is in use now is the static configuration */
+		uip_ipaddr_copy(fb_host, uip_hostaddr);
+		uip_ipaddr_copy(fb_mask, uip_netmask);
+		uip_ipaddr_copy(fb_gw, uip_draddr);
+		dhcp_bound = 0;
+	}
+	verify_left = 0;
 	uip_ipaddr(server, 255,255,255,255);
 	dhcp_state.conn = uip_udp_new(&server, HTONS(DHCPC_SERVER_PORT));
 	dhcp_state.current_ip[0] = dhcp_state.current_ip[1] = dhcp_state.current_ip[2] = dhcp_state.current_ip[3] = 0;
@@ -372,7 +453,7 @@ void dhcp_start(void) __banked
 	}
 	get_random_32();
 	// Workaround SDCC bug 4070: dhcp_state.transaction_id = SFR_DATA_U32;
-	__xdata uint8_t * tid = &dhcp_state.transaction_id;
+	__xdata uint8_t * tid = (__xdata uint8_t *)&dhcp_state.transaction_id;
 	*tid++ = SFR_DATA_24;
 	*tid++ = SFR_DATA_16;
 	*tid++ = SFR_DATA_8;
@@ -385,6 +466,21 @@ void dhcp_stop(void) __banked
 {
 	uip_udp_remove(dhcp_state.conn);
 	dhcp_state.state = DHCP_OFF;
+	dhcp_bound = 0;
+	verify_left = 0;
+}
+
+
+/* A port changed its link. While the switch holds a lease, ask the server to
+ * confirm it, and give it up if the server stays silent (see
+ * DHCP_VERIFY_SECS). Further changes during the window do not restart it. */
+void dhcp_link_change(void) __banked
+{
+	if (!dhcp_bound || verify_left)
+		return;
+	verify_left = DHCP_VERIFY_SECS;
+	/* 1, not 0: dhcp_callback() decrements before it tests for zero */
+	dhcp_state.dhcp_timer = 1;
 }
 
 
@@ -405,6 +501,8 @@ void dhcp_callback(uint16_t lport) __banked
 		} else if (timer_expired(&dhcp_second)) {
 			timer_reset(&dhcp_second);
 			dhcp_state.dhcp_timer--;
+			if (dhcp_lease_tick())
+				goto out;	// DISCOVER on the next pass
 		}
 		if (!dhcp_state.dhcp_timer) {
 			switch (dhcp_state.state) {
@@ -422,5 +520,6 @@ void dhcp_callback(uint16_t lport) __banked
 	}
 
 	// By default we do not send anything out
+out:
 	uip_len = 0;
 }

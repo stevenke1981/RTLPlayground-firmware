@@ -17,6 +17,10 @@ void dhcp_start(void) __banked;
 void dhcp_stop(void) __banked;
 // void dhcp_periodic(void) __banked;
 void dhcp_callback(uint16_t lport) __banked;
+void dhcp_link_change(void) __banked;
+
+/* Non-zero while the address in use came from a DHCP ACK */
+extern __xdata uint8_t dhcp_bound;
 
 
 struct dhcp_state {

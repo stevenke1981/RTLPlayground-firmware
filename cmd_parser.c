@@ -1951,10 +1951,12 @@ void cmd_parser(void) __banked
 			} else if (cmd_words_len == 1) {
 				print_string("Current IP: ");
 				print_ip(uip_hostaddr);
-				if (dhcp_state.state == DHCP_LEASING) {
+				if (dhcp_bound) {
 					print_string(" (dhcp, renewal in sec: ");
 					print_short(dhcp_state.dhcp_timer);
 					write_char(')');
+				} else if (dhcp_state.state) {
+					print_string(" (static, dhcp searching)");
 				} else {
 					print_string(" (static)");
 				}

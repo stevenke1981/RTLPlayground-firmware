@@ -41,7 +41,8 @@ TESTS = $(BUILDDIR)/test_cmd_editor \
         $(BUILDDIR)/test_loop \
         $(BUILDDIR)/test_qos \
         $(BUILDDIR)/test_psec \
-        $(BUILDDIR)/test_snmp
+        $(BUILDDIR)/test_snmp \
+        $(BUILDDIR)/test_dhcp
 
 # The table tests link the register mock and one environment file; stub/
 # stands in for the two headers a firmware build generates.
@@ -103,6 +104,10 @@ $(BUILDDIR)/test_psec: test_psec.c $(TABLE_ENV) $(SRCROOT)/rtl837x_l2x.c $(SRCRO
 	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@ $(LDFLAGS)
 
 $(BUILDDIR)/test_snmp: test_snmp.c hw_mock.c $(SRCROOT)/snmp.c | $(BUILDDIR)
+	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
+
+# dhcp.c is compiled UNMODIFIED; uIP is mocked at uip_send()/uip_udp_new().
+$(BUILDDIR)/test_dhcp: test_dhcp.c $(SRCROOT)/dhcp.c $(SRCROOT)/timer.c | $(BUILDDIR)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
 # httpd/httpd.c and uip/uip.c are compiled UNMODIFIED from the firmware tree;
