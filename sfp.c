@@ -33,6 +33,29 @@ __xdata uint8_t sfp_speed[2];
 __xdata uint8_t sfp_quirks[2];
 __xdata struct timer sfp_wake[2];
 __xdata uint8_t sfp_wake_pending[2];
+__xdata uint8_t sfp_enhanced[2];	/* A0h byte 93, SFF-8472 enhanced options */
+__xdata uint8_t sfp_ddm_flags[2][4];	/* last A2h 112, 113 (alarm), 116, 117 (warning) */
+__xdata struct timer sfp_ddm_poll;
+
+/*
+ * SFF-8472 alarm and warning flags: A2h bytes 112-113 and 116-117, read through
+ * the 0x51 device as registers 240-245. Bit 7 of byte 112 down to bit 6 of
+ * byte 113 are temperature, Vcc, TX bias, TX power and RX power, each high then
+ * low; the remaining bits of byte 113 are optional and ignored. The module sets
+ * them against its own thresholds, so no calibration is needed here.
+ */
+#define SFP_DDM_FLAGS_REG	240
+#define SFP_DDM_FLAGS_LEN	6
+#define SFP_DDM_LO_MASK		0xc0
+#define SFP_DDM_POLL_TICKS	(5 * CLOCK_SECOND)
+#define SFP_DIAG_DDM		0x40	/* A0h byte 92: digital diagnostics implemented */
+#define SFP_ENH_FLAGS		0x80	/* A0h byte 93: alarm/warning flags implemented */
+
+/* In flag bit order: byte 112 bit 7 first, byte 113 bit 6 last */
+static __code const char sfp_ddm_names[10][8] = {
+	"TEMP-HI", "TEMP-LO", "VCC-HI", "VCC-LO", "BIAS-HI",
+	"BIAS-LO", "TX-HI", "TX-LO", "RX-HI", "RX-LO",
+};
 
 
 __code enum sfp_quirk {
@@ -184,9 +207,12 @@ static bool sfp_module_read(uint8_t sfp)
 		return false;
 	print_string("\n");
 
-	if (!sfp_read_block(sfp, 92, 1))
+	if (!sfp_read_block(sfp, 92, 2))
 		return false;
 	sfp_options[sfp] = sfp_buf[0];
+	sfp_enhanced[sfp] = sfp_buf[1];
+	// A module already out of range when inserted is reported on the first poll
+	sfp_ddm_flags[sfp][0] = sfp_ddm_flags[sfp][1] = sfp_ddm_flags[sfp][2] = sfp_ddm_flags[sfp][3] = 0;
 	if (!sfp_get_info(sfp))
 		return false;
 
@@ -197,8 +223,54 @@ static bool sfp_module_read(uint8_t sfp)
 }
 
 
+static void sfp_print_ddm_flags(uint8_t hi, uint8_t lo)
+{
+	uint8_t i;
+	bool any = false;
+
+	for (i = 0; i < 10; i++) {
+		if (((i < 8) ? hi : lo) & (0x80 >> (i & 7))) {
+			write_char(' ');
+			print_string(sfp_ddm_names[i]);
+			any = true;
+		}
+	}
+	if (!any)
+		print_string(" none");
+}
+
+/* Log a change in the module's alarm or warning flags; syslog gets the line too */
+static void sfp_poll_ddm_flags(uint8_t sfp, uint8_t port)
+{
+	__xdata uint8_t *last = sfp_ddm_flags[sfp];
+
+	if (!(sfp_options[sfp] & SFP_DIAG_DDM) || !(sfp_enhanced[sfp] & SFP_ENH_FLAGS))
+		return;
+	if (!sfp_read_block(sfp, SFP_DDM_FLAGS_REG, SFP_DDM_FLAGS_LEN))
+		return;
+	sfp_buf[1] &= SFP_DDM_LO_MASK;
+	sfp_buf[5] &= SFP_DDM_LO_MASK;
+	if (last[0] == sfp_buf[0] && last[1] == sfp_buf[1] && last[2] == sfp_buf[4] && last[3] == sfp_buf[5])
+		return;
+	last[0] = sfp_buf[0];
+	last[1] = sfp_buf[1];
+	last[2] = sfp_buf[4];
+	last[3] = sfp_buf[5];
+
+	print_string("\n<SFP-DDM>  port: "); print_phys_port(port);
+	print_string("  alarm:"); sfp_print_ddm_flags(last[0], last[1]);
+	print_string("  warning:"); sfp_print_ddm_flags(last[2], last[3]);
+	write_char('\n');
+}
+
+
 void handle_sfp(void) __banked
 {
+	__xdata bool poll_ddm = timer_expired(&sfp_ddm_poll);
+
+	if (poll_ddm)
+		timer_set(&sfp_ddm_poll, SFP_DDM_POLL_TICKS);
+
 	for (__xdata uint8_t sds = 0; sds < 2; sds++) {
 		if (machine.sds_settings[sds].usage != SDS_SFP)
 			continue;
@@ -217,11 +289,14 @@ void handle_sfp(void) __banked
 					print_string("SFP: an I2C read failed, retrying on the next poll\n");
 					sfp_pins_last |= 0x01 << (sds << 2);
 				}
+			} else if (poll_ddm && !sfp_wake_pending[sds]) {
+				sfp_poll_ddm_flags(sds, port);
 			}
 		} else {
 			if (!(sfp_pins_last & (0x1 << (sds << 2)))) {
 				sfp_pins_last |= 0x01 << (sds << 2);
 				sfp_wake_pending[sds] = 0;
+				sfp_enhanced[sds] = 0;
 				print_string("\n<MODULE REMOVED>  port: "); print_phys_port(port); write_char('\n');
 				sds_pcs_config(sds, SDS_OFF, false);
 			}

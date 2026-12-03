@@ -3316,6 +3316,10 @@ function updateStrip() {
         el.classList.toggle("up", !!up);
         if (up) el.style.setProperty("--pc", "var(" + "--s" + p.link.replace(/\-[HF]D$/,"").replace("2.5G","2G5").toLowerCase() + ")");
         lb.textContent = !p.enabled ? t("c_off") : (p.link != "DOWN" ? p.link : t("c_down"));
+        // A module without fiber reports RX power low; only rate ports with a link
+        var dw = up ? ddmWorst(p) : 0;
+        el.classList.toggle("ddmw", dw === 1);
+        el.classList.toggle("ddma", dw === 2);
     });
     if (S.tip != null) portTip(S.tip);
     if (S.detail != null) {
@@ -3361,22 +3365,64 @@ function dBm(mw) {
 // One DDM reading, rated against the module's own thresholds (SFF-8472 A2h 0-39:
 // per quantity i, high alarm, low alarm, high warning, low warning). The thresholds
 // are raw values, converted with the same calibration as the reading.
-function ddmRow(p, i, raw, conv, fmt, rfmt) {
-    var v = conv(raw),
-        s = fmt(v),
-        h = (p.sfp_thr || "").replace(/^0x/, "");
-    if (h.length !== 80) return s;
+// DDM readings in A2h threshold order: temperature, Vcc, TX bias, TX power, RX power
+var DDM_FIELD = ["sfp_temp", "sfp_vcc", "sfp_txbias", "sfp_txpower", "sfp_rxpower"];
+var DDM_CONV = [
+    function(p, x) {
+        return calSO(pI16(x), p.sfp_temp_cal) / 256
+    },
+    function(p, x) {
+        return calSO(pU16(x), p.sfp_vcc_cal) / 10000
+    },
+    function(p, x) {
+        return calSO(pU16(x), p.sfp_txbias_cal) / 500
+    },
+    function(p, x) {
+        return calSO(pU16(x), p.sfp_txpower_cal) / 10000
+    },
+    function(p, x) {
+        return calRx(pU16(x), p.sfp_rxpower_cal) / 10000
+    }
+];
+
+// null when the module has no usable thresholds
+function ddmRate(p, i) {
+    var h = (p.sfp_thr || "").replace(/^0x/, ""),
+        raw = p[DDM_FIELD[i]];
+    if (h.length !== 80 || !raw) return null;
     var w = function(k) {
-        return conv(h.substr(i * 16 + k * 4, 4))
+        return DDM_CONV[i](p, h.substr(i * 16 + k * 4, 4))
     };
-    var ha = w(0),
+    var v = DDM_CONV[i](p, raw),
+        ha = w(0),
         la = w(1),
         hw = w(2),
         lw = w(3);
-    if (!(ha > la && hw >= lw)) return s; // blank or bogus thresholds
-    var lvl = (v > ha || v < la) ? "p_alarm" : (v > hw || v < lw) ? "p_warn" : "p_ok";
+    if (!(ha > la && hw >= lw)) return null; // blank or bogus thresholds
+    return {
+        lvl: (v > ha || v < la) ? "p_alarm" : (v > hw || v < lw) ? "p_warn" : "p_ok",
+        lw: lw,
+        hw: hw
+    };
+}
+
+function ddmRow(p, i, fmt, rfmt) {
+    var s = fmt(DDM_CONV[i](p, p[DDM_FIELD[i]])),
+        r = ddmRate(p, i);
+    if (!r) return s;
     rfmt = rfmt || fmt;
-    return s + " · " + t(lvl) + " (" + t("p_range") + " " + rfmt(lw) + " ~ " + rfmt(hw) + ")";
+    return s + " · " + t(r.lvl) + " (" + t("p_range") + " " + rfmt(r.lw) + " ~ " + rfmt(r.hw) + ")";
+}
+
+// Worst DDM rating of a port: 0 OK or unknown, 1 warning, 2 alarm
+function ddmWorst(p) {
+    if (!p.isSFP || !(p.sfp_options & 0x40)) return 0;
+    var m = 0;
+    for (var i = 0; i < DDM_FIELD.length; i++) {
+        var r = ddmRate(p, i);
+        if (r) m = Math.max(m, r.lvl === "p_alarm" ? 2 : r.lvl === "p_warn" ? 1 : 0);
+    }
+    return m;
 }
 
 var SFP_CONN = {
@@ -3437,27 +3483,17 @@ function portRows(p) {
                 dbm = function(v) {
                     return dBm(v).toFixed(1) + " dBm"
                 };
-            rows.push([t("p_temp"), ddmRow(p, 0, p.sfp_temp, function(x) {
-                return calSO(pI16(x), p.sfp_temp_cal) / 256
-            }, function(v) {
+            rows.push([t("p_temp"), ddmRow(p, 0, function(v) {
                 return v.toFixed(1) + " \u00b0C"
             })]);
-            rows.push([t("p_vcc"), ddmRow(p, 1, p.sfp_vcc, function(x) {
-                return calSO(pU16(x), p.sfp_vcc_cal) / 10000
-            }, function(v) {
+            rows.push([t("p_vcc"), ddmRow(p, 1, function(v) {
                 return v.toFixed(2) + " V"
             })]);
-            rows.push([t("p_txbias"), ddmRow(p, 2, p.sfp_txbias, function(x) {
-                return calSO(pU16(x), p.sfp_txbias_cal) / 500
-            }, function(v) {
+            rows.push([t("p_txbias"), ddmRow(p, 2, function(v) {
                 return v.toFixed(1) + " mA"
             })]);
-            rows.push([t("p_txpower"), ddmRow(p, 3, p.sfp_txpower, function(x) {
-                return calSO(pU16(x), p.sfp_txpower_cal) / 10000
-            }, mw, dbm)]);
-            rows.push([t("p_rxpower"), ddmRow(p, 4, p.sfp_rxpower, function(x) {
-                return calRx(pU16(x), p.sfp_rxpower_cal) / 10000
-            }, mw, dbm)]);
+            rows.push([t("p_txpower"), ddmRow(p, 3, mw, dbm)]);
+            rows.push([t("p_rxpower"), ddmRow(p, 4, mw, dbm)]);
             rows.push([t("p_txfault"), t((Number(p.sfp_state) & 0x4) ? "c_yes" : "c_no")]);
             rows.push([t("p_txdis"), t((Number(p.sfp_state) & 0x80) ? "c_yes" : "c_no")]);
         }

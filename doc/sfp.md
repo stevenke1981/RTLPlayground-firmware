@@ -87,6 +87,23 @@ at the SoC in a differential pair. This data still has the 25% overhead of the e
 codes that were on the fiber. The switch needs to configure the SerDes correctl (sds_config())
 and set up the MAC on the SoC to talk to the SDS with the correct bit-rate.
 
+## DDM alarm and warning flags
+Modules with digital diagnostics (A0h byte 92 bit 6) that also set A0h byte 93 bit 7
+raise SFF-8472 alarm and warning flags against their own thresholds: A2h bytes 112-113
+(alarms) and 116-117 (warnings), read as registers 240-245. Every 5 seconds the firmware
+reads them and, when they change, prints one line, which also goes to syslog:
+
+```
+<SFP-DDM>  port: 6  alarm: RX-LO  warning: TX-LO RX-LO
+```
+
+The names are TEMP, VCC, BIAS, TX and RX, each with -HI or -LO; `none` means no flag is set.
+A module already out of range when it is inserted is reported on the first poll. Modules
+without the flags (byte 93 bit 7 clear) are not polled.
+
+The web interface rates the readings itself against the thresholds in A2h 0-39 and marks
+an SFP port that has a link in the port strip with an amber (warning) or red (alarm) badge.
+
 ## Other SFP-module GPIOs
 SFP modules also provide RX-LOS GPIOs, which pulls low when the fiber or Ethernet
 cable is not attached (on either side of the link) and usually also a TX-disable GPIO,

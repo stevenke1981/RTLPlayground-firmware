@@ -616,7 +616,11 @@ class Handler(SimpleHTTPRequestHandler):
                     "sfp_vcc": f"0x{0x7eda + secrets.randbelow(100):04x}",
                     "sfp_txbias": f"0x{0x0d24 + secrets.randbelow(100):04x}",
                     "sfp_txpower": f"0x{0x14bd + secrets.randbelow(100):04x}",
-                    "sfp_rxpower": "0x0000",
+                    # A2h 0-39 thresholds: TX power sits in its warning band, and RX
+                    # power is in alarm on odd ports (no light) and normal on even ones
+                    "sfp_thr": "0x5000F6004B000000" "90886D608CA07148" "61A801F44E2003E8"
+                               "7B860F8D6237157C" "7B860064623700A0",
+                    "sfp_rxpower": "0x0000" if i % 2 else "0x1f40",
                     "sfp_laser": "0x0000",
                 })
             else:
