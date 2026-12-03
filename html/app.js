@@ -79,6 +79,12 @@ var LANG = {
         p_pkts: "pkts",
         p_module: "Module",
         p_wl: "Wavelength (TX)",
+        p_conn: "Connector",
+        p_reach: "Rated reach",
+        p_ok: "OK",
+        p_warn: "Warning",
+        p_alarm: "Alarm",
+        p_range: "normal",
         p_temp: "Temperature",
         p_vcc: "Vcc",
         p_txbias: "TX bias",
@@ -466,6 +472,12 @@ var LANG = {
         p_pkts: "pkts",
         p_module: "モジュール",
         p_wl: "波長 (TX)",
+        p_conn: "コネクタ",
+        p_reach: "伝送距離",
+        p_ok: "正常",
+        p_warn: "警告",
+        p_alarm: "アラーム",
+        p_range: "正常範囲",
         p_temp: "温度",
         p_vcc: "電圧",
         p_txbias: "TX バイアス",
@@ -778,6 +790,12 @@ var LANG = {
         p_pkts: "个包",
         p_module: "模块",
         p_wl: "波长 (TX)",
+        p_conn: "接口",
+        p_reach: "传输距离",
+        p_ok: "正常",
+        p_warn: "警告",
+        p_alarm: "告警",
+        p_range: "正常范围",
         p_temp: "温度",
         p_vcc: "供电电压",
         p_txbias: "TX 偏置电流",
@@ -1166,6 +1184,12 @@ var LANG = {
         p_pkts: "個封包",
         p_module: "模組",
         p_wl: "波長（TX）",
+        p_conn: "接頭",
+        p_reach: "傳輸距離",
+        p_ok: "正常",
+        p_warn: "警告",
+        p_alarm: "警報",
+        p_range: "正常範圍",
         p_temp: "溫度",
         p_vcc: "供電電壓",
         p_txbias: "TX 偏壓電流",
@@ -1552,6 +1576,12 @@ var LANG = {
         p_pkts: "paquetes",
         p_module: "Módulo",
         p_wl: "Longitud de onda (TX)",
+        p_conn: "Conector",
+        p_reach: "Alcance nominal",
+        p_ok: "Normal",
+        p_warn: "Aviso",
+        p_alarm: "Alarma",
+        p_range: "rango normal",
         p_temp: "Temperatura",
         p_vcc: "Vcc",
         p_txbias: "Polarización TX",
@@ -1945,6 +1975,12 @@ var LANG = {
         p_pkts: "paquets",
         p_module: "Module",
         p_wl: "Longueur d'onde (TX)",
+        p_conn: "Connecteur",
+        p_reach: "Portée nominale",
+        p_ok: "Normal",
+        p_warn: "Avertissement",
+        p_alarm: "Alarme",
+        p_range: "plage normale",
         p_temp: "Température",
         p_vcc: "Vcc",
         p_txbias: "TX biais",
@@ -2334,6 +2370,12 @@ var LANG = {
         p_pkts: "Pakete",
         p_module: "Modul",
         p_wl: "Wellenlänge (TX)",
+        p_conn: "Stecker",
+        p_reach: "Nennreichweite",
+        p_ok: "Normal",
+        p_warn: "Warnung",
+        p_alarm: "Alarm",
+        p_range: "Normalbereich",
         p_temp: "Temperatur",
         p_vcc: "Vcc",
         p_txbias: "TX-Bias",
@@ -3274,6 +3316,60 @@ function dBm(mw) {
     return 10 * Math.log10(Math.max(mw, 1e-4))
 }
 
+// One DDM reading, rated against the module's own thresholds (SFF-8472 A2h 0-39:
+// per quantity i, high alarm, low alarm, high warning, low warning). The thresholds
+// are raw values, converted with the same calibration as the reading.
+function ddmRow(p, i, raw, conv, fmt, rfmt) {
+    var v = conv(raw),
+        s = fmt(v),
+        h = (p.sfp_thr || "").replace(/^0x/, "");
+    if (h.length !== 80) return s;
+    var w = function(k) {
+        return conv(h.substr(i * 16 + k * 4, 4))
+    };
+    var ha = w(0),
+        la = w(1),
+        hw = w(2),
+        lw = w(3);
+    if (!(ha > la && hw >= lw)) return s; // blank or bogus thresholds
+    var lvl = (v > ha || v < la) ? "p_alarm" : (v > hw || v < lw) ? "p_warn" : "p_ok";
+    rfmt = rfmt || fmt;
+    return s + " · " + t(lvl) + " (" + t("p_range") + " " + rfmt(lw) + " ~ " + rfmt(hw) + ")";
+}
+
+var SFP_CONN = {
+    1: "SC",
+    7: "LC",
+    11: "Optical pigtail",
+    12: "MPO",
+    33: "Copper pigtail",
+    34: "RJ45",
+    35: "DAC"
+};
+
+// Connector (A0h byte 2) and rated reach (A0h bytes 14-19)
+function sfpSpecRows(p, rows) {
+    var c = parseInt(p.sfp_conn, 16);
+    if (c) rows.push([t("p_conn"), SFP_CONN[c] || ("0x" + c.toString(16))]);
+    var h = (p.sfp_len || "").replace(/^0x/, "");
+    if (h.length !== 12) return;
+    var b = h.match(/.{2}/g).map(function(x) {
+        return parseInt(x, 16)
+    });
+    var r = [];
+    if (parseInt(p.sfp_tech, 16) & 0x0c) {
+        if (b[4]) r.push(b[4] + " m");
+    } else {
+        if (b[0]) r.push((b[0] === 255 ? ">254" : b[0]) + " km SMF");
+        else if (b[1]) r.push(b[1] * 100 + " m SMF");
+        if (b[5]) r.push(b[5] * 10 + " m OM3");
+        if (b[4]) r.push(b[4] * 10 + " m OM4");
+        if (b[2]) r.push(b[2] * 10 + " m OM2");
+        if (b[3]) r.push(b[3] * 10 + " m OM1");
+    }
+    if (r.length) rows.push([t("p_reach"), r.join(", ")]);
+}
+
 function portRows(p) {
     var rows = [
         [t("c_port"), String(p.port)],
@@ -3290,15 +3386,36 @@ function portRows(p) {
         // EEPROM wavelength is the transmitter's; copper cables (byte 8 bits 2-3) store compliance codes there
         var wl = p.sfp_wl && p.sfp_wl.length > 2 ? pU16(p.sfp_wl) : 0;
         if (wl && !(parseInt(p.sfp_tech, 16) & 0x0c)) rows.push([t("p_wl"), wl + " nm"]);
+        sfpSpecRows(p, rows);
         var ext = p.sfp_options & 0x40;
         if (ext) {
-            var tx = calSO(pU16(p.sfp_txpower), p.sfp_txpower_cal) / 10000;
-            var rx = calRx(pU16(p.sfp_rxpower), p.sfp_rxpower_cal) / 10000;
-            rows.push([t("p_temp"), (calSO(pI16(p.sfp_temp), p.sfp_temp_cal) / 256).toFixed(1) + " \u00b0C"]);
-            rows.push([t("p_vcc"), (calSO(pU16(p.sfp_vcc), p.sfp_vcc_cal) / 10000).toFixed(2) + " V"]);
-            rows.push([t("p_txbias"), (calSO(pU16(p.sfp_txbias), p.sfp_txbias_cal) / 500).toFixed(1) + " mA"]);
-            rows.push([t("p_txpower"), tx.toFixed(3) + " mW / " + dBm(tx).toFixed(2) + " dBm"]);
-            rows.push([t("p_rxpower"), rx.toFixed(3) + " mW / " + dBm(rx).toFixed(2) + " dBm"]);
+            var mw = function(v) {
+                    return v.toFixed(3) + " mW / " + dBm(v).toFixed(2) + " dBm"
+                },
+                dbm = function(v) {
+                    return dBm(v).toFixed(1) + " dBm"
+                };
+            rows.push([t("p_temp"), ddmRow(p, 0, p.sfp_temp, function(x) {
+                return calSO(pI16(x), p.sfp_temp_cal) / 256
+            }, function(v) {
+                return v.toFixed(1) + " \u00b0C"
+            })]);
+            rows.push([t("p_vcc"), ddmRow(p, 1, p.sfp_vcc, function(x) {
+                return calSO(pU16(x), p.sfp_vcc_cal) / 10000
+            }, function(v) {
+                return v.toFixed(2) + " V"
+            })]);
+            rows.push([t("p_txbias"), ddmRow(p, 2, p.sfp_txbias, function(x) {
+                return calSO(pU16(x), p.sfp_txbias_cal) / 500
+            }, function(v) {
+                return v.toFixed(1) + " mA"
+            })]);
+            rows.push([t("p_txpower"), ddmRow(p, 3, p.sfp_txpower, function(x) {
+                return calSO(pU16(x), p.sfp_txpower_cal) / 10000
+            }, mw, dbm)]);
+            rows.push([t("p_rxpower"), ddmRow(p, 4, p.sfp_rxpower, function(x) {
+                return calRx(pU16(x), p.sfp_rxpower_cal) / 10000
+            }, mw, dbm)]);
             rows.push([t("p_txfault"), t((Number(p.sfp_state) & 0x4) ? "c_yes" : "c_no")]);
             rows.push([t("p_txdis"), t((Number(p.sfp_state) & 0x80) ? "c_yes" : "c_no")]);
         }

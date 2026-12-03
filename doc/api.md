@@ -317,6 +317,9 @@ Object representing static and LACP lags
 | `mtu` | Maximum Transmission Unit
 | `sfp_wl` | SFP only: EEPROM A0h bytes 60-61, laser (transmit) wavelength in nm; a compliance code instead for copper cables
 | `sfp_tech` | SFP only: EEPROM A0h byte 8, SFP+ cable technology (bit 2 passive, bit 3 active copper cable)
+| `sfp_conn` | SFP only: EEPROM A0h byte 2, connector type (SFF-8024: 0x01 SC, 0x07 LC, 0x22 RJ45, 0x23 no separable connector)
+| `sfp_len` | SFP only: EEPROM A0h bytes 14-19, rated length: SMF km, SMF 100 m, OM2 10 m, OM1 10 m, OM4 10 m (copper: m), OM3 10 m
+| `sfp_thr` | SFP with diagnostics only: EEPROM A2h bytes 0-39, alarm/warning thresholds (high alarm, low alarm, high warning, low warning) for temperature, Vcc, TX bias, TX power, RX power, in the same raw units as the readings
 
 ## stp
 ```json

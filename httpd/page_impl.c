@@ -938,6 +938,12 @@ void send_ports(void)
 					}
 					str_code_to_html("\"," JSONQUOTE("sfp_state") ":\"0x");
 					sfp_send_data(sfp, 238, 1);
+					// SFF-8472 A2h bytes 0-39: high/low alarm and warning thresholds for
+					// temperature, Vcc, TX bias, TX power and RX power (2 bytes each)
+					str_code_to_html("\"," JSONQUOTE("sfp_thr") ":\"0x");
+					sfp_send_data(sfp, 128, 16);
+					sfp_send_data(sfp, 144, 16);
+					sfp_send_data(sfp, 160, 8);
 				}
 				str_code_to_html("\"," JSONQUOTE("sfp_vendor") ":\"");
 				str_x_to_html(sfp_module_vendor[sfp]);
@@ -951,6 +957,11 @@ void send_ports(void)
 				sfp_send_data(sfp, 60, 2);
 				str_code_to_html("\"," JSONQUOTE("sfp_tech") ":\"0x");
 				sfp_send_data(sfp, 8, 1);
+				// A0h byte 2: connector type; bytes 14-19: rated link lengths
+				str_code_to_html("\"," JSONQUOTE("sfp_conn") ":\"0x");
+				sfp_send_data(sfp, 2, 1);
+				str_code_to_html("\"," JSONQUOTE("sfp_len") ":\"0x");
+				sfp_send_data(sfp, 14, 6);
 				str_code_to_html("\"," JSONQUOTE("sfp_los") ":");
 				if (machine.sds_settings[sfp].sds_settings_t.sfp.pin_los == GPIO_NA) {
 					str_code_to_html("null");
