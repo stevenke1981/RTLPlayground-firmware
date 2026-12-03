@@ -26,12 +26,15 @@ __xdata uint8_t dhcp_bound;
 static __xdata uint32_t lease_left;	/* seconds; 0xffffffff never expires */
 static __xdata uint8_t verify_left;	/* seconds left to confirm the lease */
 
-/* After a port loses its link, the switch may be on another network now.
+/* After a port changes its link, the switch may be on another network now.
  * It asks the server to confirm the lease, every DHCP_VERIFY_RETRY seconds,
  * and gives the lease up when no ACK arrives within DHCP_VERIFY_SECS. The
- * window allows for RSTP to converge on a redundant path. */
-#define DHCP_VERIFY_SECS	30
+ * window allows classic STP (up to 50 s) to converge on a redundant path. */
+#define DHCP_VERIFY_SECS	60
 #define DHCP_VERIFY_RETRY	5
+/* Pause before the DISCOVER that follows a lost lease, so a server that
+ * OFFERs and then NAKs every REQUEST is not answered at wire speed */
+#define DHCP_RESTART_SECS	3
 #define DHCP_LEASE_INFINITE	0xffffffffUL
 
 #define DHCP_HW_TYPE_ETH	1
@@ -245,7 +248,7 @@ void dhcp_send_request(void)
 
 
 /* Give the lease up: go back to the static configuration and look for a
- * server again. The DISCOVER goes out on the next pass of dhcp_callback(). */
+ * server again, DHCP_RESTART_SECS from now. */
 static void dhcp_fallback(void)
 {
 	if (dhcp_bound) {
@@ -261,8 +264,11 @@ static void dhcp_fallback(void)
 	lease_left = 0;
 	dhcp_state.lease = dhcp_state.renewal = dhcp_state.rebind = 0;
 	dhcp_state.current_ip[0] = dhcp_state.current_ip[1] = dhcp_state.current_ip[2] = dhcp_state.current_ip[3] = 0;
-	dhcp_state.dhcp_timer = 1;
-	dhcp_state.state = DHCP_START;
+	/* DISCOVER_SENT with a short timer: the DISCOVER goes out when it runs
+	 * down, through the same path as a retransmission */
+	timer_set(&dhcp_second, SYS_TICK_HZ);
+	dhcp_state.dhcp_timer = DHCP_RESTART_SECS;
+	dhcp_state.state = DHCP_DISCOVER_SENT;
 }
 
 
@@ -386,10 +392,15 @@ void parse_dhcp(void)
 		dhcp_send_request();
 	} else if (DHCP_OPT[dhcp_state.opt_ptr] == DHCP_MESSAGE_NAK) {
 		/* The server refuses the address, for example because the switch
-		 * now sits on another network: RFC 2131 says start over. */
+		 * now sits on another network: RFC 2131 says start over. A NAK
+		 * only answers a REQUEST. */
+		if (dhcp_state.state != DHCP_REQUEST_SENT)
+			return;
 		print_string("DHCP NAK\n");
 		dhcp_fallback();
 	} else if (DHCP_OPT[dhcp_state.opt_ptr++] == DHCP_MESSAGE_ACK) {
+		/* T1 and T2 of an earlier lease must not outlive it */
+		dhcp_state.renewal = dhcp_state.rebind = 0;
 		parse_opts();
 		print_string("DHCP ACK, our IP is "); dhcp_print_ip(dhcp_state.current_ip);
 		write_char('\n');
@@ -464,6 +475,13 @@ void dhcp_start(void) __banked
 
 void dhcp_stop(void) __banked
 {
+	/* Leave the static configuration in place, not the lease, so a later
+	 * `ip dhcp` does not take the leased address for the static one */
+	if (dhcp_bound) {
+		uip_ipaddr_copy(uip_hostaddr, fb_host);
+		uip_ipaddr_copy(uip_netmask, fb_mask);
+		uip_ipaddr_copy(uip_draddr, fb_gw);
+	}
 	uip_udp_remove(dhcp_state.conn);
 	dhcp_state.state = DHCP_OFF;
 	dhcp_bound = 0;
@@ -502,7 +520,7 @@ void dhcp_callback(uint16_t lport) __banked
 			timer_reset(&dhcp_second);
 			dhcp_state.dhcp_timer--;
 			if (dhcp_lease_tick())
-				goto out;	// DISCOVER on the next pass
+				goto out;	// DISCOVER when the restart pause ends
 		}
 		if (!dhcp_state.dhcp_timer) {
 			switch (dhcp_state.state) {

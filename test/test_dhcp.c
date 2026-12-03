@@ -143,13 +143,13 @@ static void test_link_change_silent_server(void)
 	dhcp_link_change();
 	run_secs(1);
 	CHECK(sent_n == 1 && sent_type == REQUEST);	/* asks at once */
-	run_secs(28);
-	CHECK(sent_n >= 5);				/* and again every few seconds */
+	run_secs(58);
+	CHECK(sent_n >= 11);				/* and again every few seconds */
 	CHECK(dhcp_bound);				/* still inside the window */
 	run_secs(1);
-	CHECK(is_static());				/* gave up after 30 s */
+	CHECK(is_static());				/* gave up after 60 s */
 	sent_n = 0;
-	poll();
+	run_secs(3);
 	CHECK(sent_n == 1 && sent_type == DISCOVER);	/* and looks for a server */
 	reply(OFFER, 86400);
 	reply(ACK, 86400);
@@ -171,9 +171,9 @@ static void test_link_flaps_do_not_extend_window(void)
 {
 	boot_and_lease(86400);
 	dhcp_link_change();
-	run_secs(20);
+	run_secs(40);
 	dhcp_link_change();
-	run_secs(11);
+	run_secs(21);
 	CHECK(is_static());
 }
 
@@ -185,8 +185,47 @@ static void test_nak(void)
 	reply(NAK, 0);
 	CHECK(is_static());
 	sent_n = 0;
-	poll();
-	CHECK(sent_type == DISCOVER);
+	run_secs(3);
+	CHECK(sent_n == 1 && sent_type == DISCOVER);
+}
+
+/* A server that OFFERs and NAKs every REQUEST: one round per pause */
+static void test_nak_loop_is_paced(void)
+{
+	boot_and_lease(86400);
+	dhcp_link_change();
+	run_secs(1);
+	int discovers = 0;
+	for (int s = 0; s < 30; s++) {
+		reply(NAK, 0);			/* ignored unless a REQUEST is out */
+		run_secs(1);
+		if (sent_type == DISCOVER) {
+			discovers++;
+			reply(OFFER, 86400);	/* answered with a REQUEST */
+		}
+	}
+	CHECK(discovers >= 5 && discovers <= 10);
+	CHECK(is_static());
+}
+
+/* A NAK outside a REQUEST exchange is not acted on */
+static void test_nak_while_leasing_ignored(void)
+{
+	boot_and_lease(86400);
+	reply(NAK, 0);
+	CHECK(dhcp_bound && ip_is(uip_hostaddr, 192, 168, 80, 189));
+}
+
+/* An ACK without T1 must not keep the T1 of the lease before it */
+static void test_renewal_not_stale(void)
+{
+	boot_and_lease(86400);			/* T1 = 43200 */
+	dhcp_link_change();
+	run_secs(1);
+	reply(ACK, 100);			/* now a 100 s lease, T1 = 50 */
+	sent_n = 0;
+	run_secs(51);
+	CHECK(sent_n >= 1 && sent_type == REQUEST);
 }
 
 static void test_lease_expiry(void)
@@ -208,7 +247,7 @@ static void test_link_change_without_lease(void)
 	CHECK(dhcp_state.state == DHCP_OFF);
 	boot_and_lease(86400);
 	dhcp_stop();			/* `ip <address>` stops the client */
-	CHECK(!dhcp_bound);
+	CHECK(is_static());		/* and finds the static address in place */
 	sent_n = 0;
 	dhcp_link_change();
 	run_secs(40);
@@ -221,7 +260,7 @@ static void test_restart_keeps_static_fallback(void)
 	dhcp_start();			/* e.g. the management VLAN changed */
 	CHECK(dhcp_bound && ip_is(uip_hostaddr, 192, 168, 80, 189));
 	dhcp_link_change();
-	run_secs(31);
+	run_secs(61);
 	CHECK(is_static());		/* not the leased address */
 }
 
@@ -232,6 +271,9 @@ int main(int argc, char **argv)
 	test_link_change_server_answers();
 	test_link_flaps_do_not_extend_window();
 	test_nak();
+	test_nak_loop_is_paced();
+	test_nak_while_leasing_ignored();
+	test_renewal_not_stale();
 	test_lease_expiry();
 	test_link_change_without_lease();
 	test_restart_keeps_static_fallback();
