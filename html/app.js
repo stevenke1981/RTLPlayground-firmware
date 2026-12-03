@@ -41,6 +41,7 @@ var S = {
     prevT: 0,
     rates: [],
     mtu: [],
+    ddm: {},
 };
 var $ = function(id) {
     return document.getElementById(id)
@@ -473,6 +474,9 @@ function pollStatus() {
         s = s.map((item,i) => ({ ...item, ...t[i]}));
         S.ports = s;
         var now = Date.now();
+        s.forEach(function(p) {
+            ddmSample(p, now)
+        });
         if (!S.n) {
             S.n = s.length;
             var slot = 0;
@@ -593,7 +597,7 @@ function updateStrip() {
     if (S.detail != null) {
         var b = $("mbody");
         b.innerHTML = "";
-        b.appendChild(detailTable(S.ports[S.detail]));
+        b.appendChild(detailBody(S.ports[S.detail]));
     }
 }
 
@@ -786,9 +790,110 @@ function detailTable(p) {
     return tb;
 }
 
+// DDM trend (feature 9): the last DDM_MAX readings of each SFP with DDM, kept in
+// memory only while the page is open (not in flash or on the switch).
+var DDM_MAX = 120;
+
+function ddmSample(p, now) {
+    if (!p.isSFP || !(p.sfp_options & 0x40) || !p.sfp_temp || !p.sfp_txpower || !p.sfp_rxpower) {
+        delete S.ddm[p.port];
+        return;
+    }
+    var v = [DDM_CONV[0](p, p.sfp_temp), dBm(DDM_CONV[3](p, p.sfp_txpower)), dBm(DDM_CONV[4](p, p.sfp_rxpower))];
+    if (!v.every(Number.isFinite)) return;
+    var id = (p.sfp_vendor || "") + "/" + (p.sfp_serial || ""),
+        rec = S.ddm[p.port];
+    if (!rec || rec.id !== id) {
+        rec = {
+            id: id,
+            s: []
+        };
+        S.ddm[p.port] = rec;
+    }
+    rec.s.push({
+        t: now,
+        v: v
+    });
+    if (rec.s.length > DDM_MAX) rec.s.shift();
+}
+
+// One quantity k of a record as an inline SVG; built from numbers only.
+// Time runs along x, so a paused poller shows as a gap.
+function ddmSpark(s, k) {
+    var t0 = s[0].t,
+        t1 = s[s.length - 1].t,
+        vs = s.map(function(x) {
+            return x.v[k]
+        }),
+        lo = Math.min.apply(null, vs),
+        hi = Math.max.apply(null, vs),
+        pts = s.map(function(x) {
+            var px = (x.t - t0) / ((t1 - t0) || 1) * 236 + 2,
+                py = 40 - (x.v[k] - lo) / ((hi - lo) || 1) * 36;
+            return px.toFixed(1) + "," + py.toFixed(1)
+        }).join(" ");
+    return '<svg viewBox="0 0 280 44" width="280" height="44" style="max-width:100%;height:auto" aria-hidden="true">' +
+        '<polyline fill="none" stroke="currentColor" stroke-width="1.5" points="' + pts + '"/>' +
+        '<text x="278" y="9" font-size="9" text-anchor="end">' + hi.toFixed(1) + '</text>' +
+        '<text x="278" y="43" font-size="9" text-anchor="end">' + lo.toFixed(1) + '</text></svg>';
+}
+
+function ddmChart(p) {
+    var rec = S.ddm[p.port];
+    if (!rec) return null;
+    if (rec.s.length < 2) return h("p", {
+        class: "small mut",
+        text: t("dt_wait")
+    });
+    var minutes = DDM_MAX * statusPoller.ms / 60000,
+        rows = [
+            ["p_temp", 0, function(v) {
+                return v.toFixed(1) + " °C"
+            }],
+            ["p_txpower", 1, function(v) {
+                return v.toFixed(1) + " dBm"
+            }],
+            ["p_rxpower", 2, function(v) {
+                return v.toFixed(1) + " dBm"
+            }]
+        ];
+    return h("div", {
+        class: "ddm-trend"
+    }, [
+        h("h4", {
+            class: "small mut",
+            text: t("dt_title", {
+                m: minutes
+            })
+        }),
+        h("div", null, rows.map(function(r) {
+            var last = rec.s[rec.s.length - 1].v[r[1]];
+            return h("div", {
+                style: "display:grid;grid-template-columns:7em 6em minmax(0,1fr);gap:8px;align-items:center"
+            }, [
+                h("span", {
+                    class: "mut",
+                    text: t(r[0])
+                }),
+                h("span", {
+                    text: r[2](last)
+                }),
+                h("span", {
+                    style: "color:var(--ac);line-height:0;min-width:0",
+                    html: ddmSpark(rec.s, r[1])
+                })
+            ]);
+        }))
+    ]);
+}
+
+function detailBody(p) {
+    return h("div", null, [detailTable(p), ddmChart(p)].filter(Boolean));
+}
+
 function portDetail(i) {
     if (!S.ports[i]) return;
-    modal(t("c_port") + " " + (i + 1), detailTable(S.ports[i]));
+    modal(t("c_port") + " " + (i + 1), detailBody(S.ports[i]));
     S.detail = i;
 }
 
@@ -2842,7 +2947,117 @@ function cfgReload() {
         $("cfgedit").value = x;
         cfgBytes();
         cfgParseKnown(x);
+        cfgHideDiff();
     }).catch(function() {});
+}
+
+// Config diff: the editor against the configuration in flash. Lines are
+// normalised as the Save button does, so only real differences are listed.
+function cfgNorm(txt) {
+    return String(txt).split(/\r?\n/).map(function(l) {
+        return l.trim().replace(/\s+/g, " ")
+    }).filter(Boolean);
+}
+
+// Classic LCS table, then backtrack from the end. "-" is a line only in a
+// (flash), "+" a line only in b (editor); unchanged lines are " ".
+// Common leading and trailing lines are taken out before the LCS table, so a
+// few edits in a long text stay cheap
+function cfgDiff(a, b) {
+    var p = 0,
+        s = 0,
+        k;
+    while (p < a.length && p < b.length && a[p] === b[p]) p++;
+    while (s < a.length - p && s < b.length - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
+    var same = function(x) {
+        return {
+            op: " ",
+            line: x
+        }
+    };
+    var head = a.slice(0, p).map(same),
+        mid = cfgDiffLcs(a.slice(p, a.length - s), b.slice(p, b.length - s)),
+        tail = a.slice(a.length - s).map(same);
+    for (k = 0; k < mid.length; k++) head.push(mid[k]);
+    return head.concat(tail);
+}
+
+function cfgDiffLcs(a, b) {
+    var n = a.length,
+        m = b.length,
+        w = m + 1,
+        L = new Uint16Array((n + 1) * w),
+        out = [],
+        i, j;
+    for (i = n - 1; i >= 0; i--)
+        for (j = m - 1; j >= 0; j--)
+            L[i * w + j] = a[i] === b[j] ? L[(i + 1) * w + j + 1] + 1 :
+            Math.max(L[(i + 1) * w + j], L[i * w + j + 1]);
+    i = 0;
+    j = 0;
+    while (i < n && j < m) {
+        if (a[i] === b[j]) {
+            out.push({
+                op: " ",
+                line: a[i]
+            });
+            i++;
+            j++;
+        } else if (L[(i + 1) * w + j] >= L[i * w + j + 1]) {
+            out.push({
+                op: "-",
+                line: a[i++]
+            });
+        } else {
+            out.push({
+                op: "+",
+                line: b[j++]
+            });
+        }
+    }
+    while (i < n) out.push({
+        op: "-",
+        line: a[i++]
+    });
+    while (j < m) out.push({
+        op: "+",
+        line: b[j++]
+    });
+    return out;
+}
+
+function cfgHideDiff() {
+    $("cfgdiff").hidden = true;
+}
+
+function cfgShowDiff() {
+    return getText("/config").then(function(x) {
+        var d = cfgDiff(cfgNorm(x.replace(/\0[\s\S]*$/, "")), cfgNorm($("cfgedit").value)),
+            adds = d.filter(function(r) {
+                return r.op === "+"
+            }).length,
+            dels = d.filter(function(r) {
+                return r.op === "-"
+            }).length,
+            list = $("cfgdifflist");
+        list.innerHTML = "";
+        d.forEach(function(r) {
+            if (r.op === " ") return;
+            // config text goes in as textContent only
+            list.appendChild(h("span", {
+                class: r.op === "+" ? "dadd" : "ddel",
+                text: r.op + " " + r.line
+            }));
+            list.appendChild(document.createTextNode("\n"));
+        });
+        $("cfgdiffsum").textContent = (adds || dels) ? t("cd_sum", {
+            a: adds,
+            d: dels
+        }) : t("cd_same");
+        $("cfgdiff").hidden = false;
+    }).catch(function(e) {
+        toast(e.message || String(e), "err")
+    });
 }
 
 function cfgLongLine(v) {
@@ -2865,8 +3080,14 @@ function cfgBytes() {
     el.style.color = (n > 4095 || cfgLongLine(v)) ? "var(--bad)" : "";
     return n;
 }
-$("cfgedit").addEventListener("input", cfgBytes);
+$("cfgedit").addEventListener("input", function() {
+    cfgBytes();
+    cfgHideDiff(); // the listed differences no longer match the editor
+});
 $("cfgreload").addEventListener("click", cfgReload);
+$("cfgcmp").addEventListener("click", function() {
+    cfgShowDiff()
+});
 $("cfgwrite").addEventListener("click", function() {
     writeConfig($("cfgedit").value, t("cw_title"));
 });
@@ -2919,6 +3140,7 @@ $("cfgfile").addEventListener("change", function() {
         toast(t("cf_loaded", {
             f: f.name
         }), "ok");
+        cfgShowDiff();
     }).catch(function(e) {
         toast(e.message || String(e), "err")
     });
@@ -3227,6 +3449,7 @@ function doWriteConfig(txt, fromLog) {
         $("cfgedit").value = txt;
         cfgBytes();
         cfgParseKnown(txt);
+        cfgHideDiff();
         toast(t("cw_saved"), "ok");
     }).catch(function(e) {
         toast(e.message || String(e), "err")

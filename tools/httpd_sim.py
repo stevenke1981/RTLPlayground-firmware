@@ -620,7 +620,8 @@ class Handler(SimpleHTTPRequestHandler):
                     # power is in alarm on odd ports (no light) and normal on even ones
                     "sfp_thr": "0x5000F6004B000000" "90886D608CA07148" "61A801F44E2003E8"
                                "7B860F8D6237157C" "7B860064623700A0",
-                    "sfp_rxpower": "0x0000" if i % 2 else "0x1f40",
+                    # jittered like TX power; the jitter stays inside each side's band
+                    "sfp_rxpower": f"0x{(0x0000 if i % 2 else 0x1f40) + secrets.randbelow(100):04x}",
                     "sfp_laser": "0x0000",
                 })
             else:

@@ -213,6 +213,7 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
   #ttitle{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #dirty{padding:2px 7px}
 }
+.dadd{color:var(--ok)} .ddel{color:var(--bad)}
 @media (max-width:720px){
   #ttitle{flex:1}
   #strip{order:3;flex-basis:100%}
@@ -516,8 +517,13 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <button class="ctl pri" id="cfgwrite" data-i18n="sy_write">Write to flash</button>
           <button class="ctl" id="cfgsave" data-i18n="sy_cfgsave" data-i18n-t="sy_cfgsave_t">Download backup</button>
           <button class="ctl" id="cfgopen" data-i18n="sy_cfgopen" data-i18n-t="sy_cfgopen_t">Load from file</button>
+          <button class="ctl" id="cfgcmp" data-i18n="cd_btn" data-i18n-t="cd_btn_t">Compare with flash</button>
           <input type="file" id="cfgfile" accept=".txt,text/plain" hidden>
           <span class="small mut" style="align-self:center" data-i18n="sy_unknown_note">Unknown lines are highlighted before writing.</span>
+        </div>
+        <div id="cfgdiff" hidden style="margin-top:10px">
+          <div class="small" id="cfgdiffsum"></div>
+          <pre class="cfg" id="cfgdifflist" style="max-height:40vh;overflow:auto;white-space:pre-wrap"></pre>
         </div>
       </div>
       <div class="card dangerzone" style="margin-top:16px"><h2 data-i18n="sy_maint">Maintenance</h2>
