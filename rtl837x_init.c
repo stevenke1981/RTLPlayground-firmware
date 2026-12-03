@@ -51,7 +51,7 @@ void static sds_init(void)
 		uint16_t pval;
 
 		print_string("  N-settings");
-		// Serdes 0 RX PN swap for 64B/66B
+		// Serdes 1 RX PN swap for 64B/66B
 		sds_read(1, 6, 2);
 		pval = SFR_DATA_U16;
 		sds_write_v(1, 6, 2, pval | 0x2000);
@@ -65,6 +65,19 @@ void static sds_init(void)
 		sds_read(0, 6, 2);
 		pval = SFR_DATA_U16;
 		sds_write_v(0, 6, 2, pval | 0x2000);
+
+		// Serdes 0 RX PN swap for 8B/10B, where SerDes 0 goes straight to
+		// an SFP cage. Without it a 1000BASE-X or 2500BASE-X module there
+		// links up but every received frame fails CRC; 10G modules and
+		// DACs work, as 64B/66B is swapped above. Measured on an
+		// SR-S25G2206F (RTL8372N): with the bit set, the right SFP passes
+		// 2500BASE-X both ways without errors. A PHY on SerDes 0 keeps the
+		// reset value, as its board may route the pair differently.
+		if (machine.sds_settings[0].usage == SDS_SFP) {
+			sds_read(0, 0, 0);
+			pval = SFR_DATA_U16;
+			sds_write_v(0, 0, 0, pval | 0x200);
+		}
 
 		for (uint8_t sds = 0; sds < 2; sds++) {
 			enum sds_type usage = machine.sds_settings[sds].usage;
