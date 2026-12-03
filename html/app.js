@@ -310,6 +310,12 @@ var LANG = {
         sy_replayed: "replayed on every boot",
         sy_reload: "Reload from flash",
         sy_write: "Write to flash",
+        sy_cfgsave: "Download backup",
+        sy_cfgsave_t: "Download the startup configuration stored in flash as a text file. It includes the web password in plain text.",
+        sy_cfgopen: "Load from file",
+        sy_cfgopen_t: "Load a saved configuration into the editor; nothing is written until you press Write to flash.",
+        cf_loaded: "Loaded {f}. Review it, then press Write to flash.",
+        cf_badfile: "Not a configuration text file",
         sy_unknown_note: "Unknown lines are highlighted before writing.",
         sy_maint: "Maintenance",
         sy_reboot: "Reboot switch",
@@ -649,6 +655,12 @@ var LANG = {
         sy_replayed: "起動のたびに再実行されます",
         sy_reload: "フラッシュから再読み込み",
         sy_write: "フラッシュに書き込み",
+        sy_cfgsave: "バックアップをダウンロード",
+        sy_cfgsave_t: "フラッシュの起動設定をテキストファイルとして保存します。Web パスワードが平文で含まれます。",
+        sy_cfgopen: "ファイルから読み込み",
+        sy_cfgopen_t: "保存した設定をエディタに読み込みます。「フラッシュに書き込み」を押すまで書き込まれません。",
+        cf_loaded: "{f} を読み込みました。確認してから「フラッシュに書き込み」を押してください。",
+        cf_badfile: "設定テキストファイルではありません",
         sy_unknown_note: "不明な行は書き込み前に強調表示されます。",
         sy_maint: "メンテナンス",
         sy_reboot: "スイッチを再起動",
@@ -1020,6 +1032,12 @@ var LANG = {
         sy_replayed: "每次启动时重新执行",
         sy_reload: "从 Flash 重新读取",
         sy_write: "写入 Flash",
+        sy_cfgsave: "下载备份",
+        sy_cfgsave_t: "将 Flash 中的启动配置下载为文本文件，其中包含明文 Web 密码。",
+        sy_cfgopen: "从文件载入",
+        sy_cfgopen_t: "将保存的配置载入编辑器；按下“写入 Flash”前不会写入。",
+        cf_loaded: "已载入 {f}，请检查后按“写入 Flash”。",
+        cf_badfile: "不是配置文本文件",
         sy_unknown_note: "未知行会在写入前高亮显示。",
         sy_maint: "维护",
         sy_reboot: "重启交换机",
@@ -1415,6 +1433,12 @@ var LANG = {
         sy_replayed: "每次啟動時重新執行",
         sy_reload: "從 Flash 重新載入",
         sy_write: "寫入 Flash",
+        sy_cfgsave: "下載備份",
+        sy_cfgsave_t: "將 Flash 中的啟動設定下載為文字檔，其中含明文 Web 密碼。",
+        sy_cfgopen: "從檔案載入",
+        sy_cfgopen_t: "將儲存的設定載入編輯器；按下「寫入 Flash」前不會寫入。",
+        cf_loaded: "已載入 {f}，請檢查後按「寫入 Flash」。",
+        cf_badfile: "不是設定文字檔",
         sy_unknown_note: "未知的行會在寫入前反白顯示。",
         sy_maint: "維護",
         sy_reboot: "重新啟動交換器",
@@ -1753,6 +1777,12 @@ var LANG = {
         sy_replayed: "reaplicada en cada arranque",
         sy_reload: "Recargar desde flash",
         sy_write: "Escribir en flash",
+        sy_cfgsave: "Descargar copia",
+        sy_cfgsave_t: "Descarga la configuración de inicio guardada en flash como archivo de texto. Incluye la contraseña web en texto plano.",
+        sy_cfgopen: "Cargar desde archivo",
+        sy_cfgopen_t: "Carga una configuración guardada en el editor; no se escribe nada hasta pulsar «Escribir en flash».",
+        cf_loaded: "{f} cargado. Revíselo y pulse «Escribir en flash».",
+        cf_badfile: "No es un archivo de configuración de texto",
         sy_unknown_note: "Las líneas desconocidas se resaltan antes de escribir.",
         sy_maint: "Mantenimiento",
         sy_reboot: "Reiniciar switch",
@@ -2207,6 +2237,12 @@ var LANG = {
         sy_replayed: "Rejouée à chaque redémarrage",
         sy_reload: "Recharger depuis la mémoire flash",
         sy_write: "Ecrire en mémoire flash",
+        sy_cfgsave: "Télécharger une sauvegarde",
+        sy_cfgsave_t: "Télécharge la configuration de démarrage stockée en mémoire flash sous forme de fichier texte. Elle contient le mot de passe web en clair.",
+        sy_cfgopen: "Charger depuis un fichier",
+        sy_cfgopen_t: "Charge une configuration sauvegardée dans l'éditeur ; rien n'est écrit avant d'avoir cliqué sur « Ecrire en mémoire flash ».",
+        cf_loaded: "{f} chargé. Vérifiez-le, puis cliquez sur « Ecrire en mémoire flash ».",
+        cf_badfile: "Ce n'est pas un fichier texte de configuration",
         sy_unknown_note: "Les lignes incorrectes sont mises en évidence avant l'écriture.",
         sy_maint: "Maintenance",
         sy_reboot: "Redémarre le commutateur",
@@ -2603,6 +2639,12 @@ var LANG = {
         sy_replayed: "wird bei jedem Start ausgeführt",
         sy_reload: "Aus dem Flash neu laden",
         sy_write: "In den Flash schreiben",
+        sy_cfgsave: "Sicherung herunterladen",
+        sy_cfgsave_t: "Lädt die im Flash gespeicherte Startkonfiguration als Textdatei herunter. Sie enthält das Web-Passwort im Klartext.",
+        sy_cfgopen: "Aus Datei laden",
+        sy_cfgopen_t: "Lädt eine gespeicherte Konfiguration in den Editor; geschrieben wird erst mit „In den Flash schreiben“.",
+        cf_loaded: "{f} geladen. Bitte prüfen und dann „In den Flash schreiben“ klicken.",
+        cf_badfile: "Keine Konfigurations-Textdatei",
         sy_unknown_note: "Unbekannte Zeilen werden vor dem Schreiben hervorgehoben.",
         sy_maint: "Wartung",
         sy_reboot: "Switch neu starten",
@@ -5523,6 +5565,59 @@ $("cfgedit").addEventListener("input", cfgBytes);
 $("cfgreload").addEventListener("click", cfgReload);
 $("cfgwrite").addEventListener("click", function() {
     writeConfig($("cfgedit").value, t("cw_title"));
+});
+
+// Backup and restore: download what is in flash; a loaded file only fills the
+// editor, and goes to flash through "Write to flash" like any other edit.
+var CFG_FILE_MAX = 16384;
+
+function cfgFileName() {
+    var d = new Date(),
+        z = function(n) {
+            return String(n).padStart(2, "0")
+        };
+    var host = String(S.info.hostname || "rtlplayground").replace(/[^\w.-]+/g, "_");
+    return host + "-config-" + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + ".txt";
+}
+$("cfgsave").addEventListener("click", function() {
+    getText("/config").then(function(x) {
+        var url = URL.createObjectURL(new Blob([cfgText(x.replace(/\0[\s\S]*$/, ""))], {
+            type: "text/plain"
+        }));
+        var a = h("a", {
+            href: url,
+            download: cfgFileName()
+        });
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function() {
+            URL.revokeObjectURL(url)
+        }, 1000);
+    }).catch(function(e) {
+        toast(e.message || String(e), "err")
+    });
+});
+$("cfgopen").addEventListener("click", function() {
+    $("cfgfile").click()
+});
+$("cfgfile").addEventListener("change", function() {
+    var f = this.files[0];
+    this.value = "";
+    if (!f) return;
+    if (f.size > CFG_FILE_MAX) return toast(t("cw_toolarge"), "err");
+    f.text().then(function(x) {
+        if (/[\0-\x08\x0b\x0c\x0e-\x1f\x7f�]/.test(x)) throw new Error(t("cf_badfile"));
+        x = cfgText(x);
+        $("cfgedit").value = x;
+        cfgBytes();
+        cfgParseKnown(x);
+        toast(t("cf_loaded", {
+            f: f.name
+        }), "ok");
+    }).catch(function(e) {
+        toast(e.message || String(e), "err")
+    });
 });
 var ntpBase = null,
     ntpTimer = null;

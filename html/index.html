@@ -511,6 +511,9 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
           <button class="ctl" id="cfgreload" data-i18n="sy_reload">Reload from flash</button>
           <button class="ctl pri" id="cfgwrite" data-i18n="sy_write">Write to flash</button>
+          <button class="ctl" id="cfgsave" data-i18n="sy_cfgsave" data-i18n-t="sy_cfgsave_t">Download backup</button>
+          <button class="ctl" id="cfgopen" data-i18n="sy_cfgopen" data-i18n-t="sy_cfgopen_t">Load from file</button>
+          <input type="file" id="cfgfile" accept=".txt,text/plain" hidden>
           <span class="small mut" style="align-self:center" data-i18n="sy_unknown_note">Unknown lines are highlighted before writing.</span>
         </div>
       </div>
