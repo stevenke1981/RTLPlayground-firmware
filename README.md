@@ -301,7 +301,7 @@ The web-interface can be reached under the [default 192.168.10.247](http://192.1
 specified an IP address in the config.txt before compilation.
 
 > [!TIP]
-> The default password is `1234`.
+> The default password is `admin`.
 
 ## (9) The command line
 

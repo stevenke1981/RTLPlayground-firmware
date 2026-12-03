@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 HOST = "0.0.0.0"
 PORT = 8081
-PASSWORD = "1234"
+PASSWORD = "admin"
 VERBOSE = False
 PORTS = 6
 N_COUNTERS = 52
