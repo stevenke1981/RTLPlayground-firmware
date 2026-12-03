@@ -89,9 +89,6 @@ $(BUILDDIR)/test_igmp: test_igmp.c $(SRCROOT)/rtl837x_igmp.c | $(BUILDDIR)
 $(BUILDDIR)/test_uip_split: test_uip_split.c $(SRCROOT)/uip/uip-split.c | $(BUILDDIR)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
-# uip_stat is read by this test, so uip.c is built with statistics on
-# (the firmware default is UIP_CONF_STATISTICS 0, see uip/uip-conf.h).
-$(BUILDDIR)/test_httpd_tx: CFLAGS += -DUIP_CONF_STATISTICS=1
 
 # httpd/httpd.c and uip/uip.c are compiled UNMODIFIED from the firmware tree;
 # this test carries the environment below them itself.
