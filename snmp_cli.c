@@ -20,8 +20,10 @@ uint8_t cmd_compare(uint8_t start, __code const uint8_t * cmd);
 /* Community characters: [A-Za-z0-9_.-], the set a v1/v2c name is written with */
 static uint8_t snmp_char_ok(uint8_t c)
 {
-	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
-	       c == '_' || c == '.' || c == '-';
+	if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+	    c == '_' || c == '.' || c == '-')
+		return 1;
+	return 0;
 }
 
 

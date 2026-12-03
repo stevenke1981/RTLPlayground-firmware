@@ -72,7 +72,7 @@ __xdata uint8_t snmp_enabled = 0;
 __xdata uint8_t snmp_comm_len = 6;
 __xdata char snmp_community[SNMP_COMM_MAX + 1] = "public";
 
-static __xdata struct uip_udp_conn *snmp_conn = 0;
+static __xdata struct uip_udp_conn * __xdata snmp_conn = 0;
 static __xdata uint8_t snmp_reply = 0;		/* a reply pins the peer until the next poll */
 static __xdata uip_ipaddr_t snmp_any;		/* 0.0.0.0: accept any peer */
 
@@ -208,7 +208,9 @@ static uint8_t pdu_ok(void)
 {
 	if (sm.pdu == SNMP_PDU_GET || sm.pdu == SNMP_PDU_GETNEXT || sm.pdu == SNMP_PDU_SET)
 		return 1;
-	return sm.pdu == SNMP_PDU_GETBULK && sm.version;	/* GetBulk is v2c only */
+	if (sm.pdu == SNMP_PDU_GETBULK && sm.version)	/* GetBulk is v2c only */
+		return 1;
+	return 0;
 }
 
 /* Parses the whole datagram in the request copy. Returns 0 to drop it silently:
@@ -279,14 +281,14 @@ static void enc_len(uint16_t n)
 	}
 }
 
-static void enc_bytes(__xdata const uint8_t *src, uint16_t n)
+static void enc_bytes(__xdata const uint8_t *src, __xdata uint16_t n)
 {
 	for (sm.k = 0; sm.k < n; sm.k++)
 		enc_u8(src[sm.k]);
 }
 
 /* Writes a __code string, at most max bytes, stopping at NUL. */
-static void enc_code(__code const char *s, uint8_t max)
+static void enc_code(__code const char *s, __xdata uint8_t max)
 {
 	uint8_t i;
 
@@ -304,7 +306,7 @@ static uint8_t code_len(__code const char *s, uint8_t max)
 }
 
 /* Unsigned INTEGER, Counter, Gauge or TimeTicks in minimal big-endian form. */
-static void enc_uint(uint8_t tag, uint32_t v)
+static void enc_uint(uint8_t tag, __xdata uint32_t v)
 {
 	uint8_t n = 4, i, b;
 
@@ -389,10 +391,19 @@ static uint8_t oid_match(uint8_t next)
 	for (i = 0; i < n; i++) {
 		a = sm.cand[i];
 		b = RQ[sm.oid_ofs + i];
-		if (a != b)
-			return next && a > b;
+		if (a != b) {
+			if (next && a > b)
+				return 1;
+			return 0;
+		}
 	}
-	return next ? (sm.clen > sm.oid_len) : (sm.clen == sm.oid_len);
+	if (next) {
+		if (sm.clen > sm.oid_len)
+			return 1;
+	} else if (sm.clen == sm.oid_len) {
+		return 1;
+	}
+	return 0;
 }
 
 static uint8_t mib_find(uint8_t next)
@@ -415,7 +426,7 @@ static uint32_t reg_value(uint16_t reg)
 }
 
 /* One port counter, low or high word (STAT_GET fetches the 64-bit value). */
-static uint32_t mib_stat(uint8_t cnt, uint8_t log, uint8_t high)
+static uint32_t mib_stat(uint8_t cnt, __xdata uint8_t log, __xdata uint8_t high)
 {
 	STAT_GET(cnt, log);
 	return reg_value(high ? RTL837X_STAT_V_HIGH : RTL837X_STAT_V_LOW);
@@ -493,7 +504,7 @@ static void mib_put_sys(uint8_t col)
 	}
 }
 
-static void mib_put_if(uint8_t col, uint8_t port)
+static void mib_put_if(uint8_t col, __xdata uint8_t port)
 {
 	uint8_t log = (uint8_t)phys_to_log_port(port);
 	uint8_t nlen = 0, k;
@@ -563,7 +574,7 @@ static void mib_put_value(uint8_t n)
 
 /* ---------- replies ---------- */
 
-static void snmp_head(uint8_t status, uint8_t index)
+static void snmp_head(uint8_t status, __xdata uint8_t index)
 {
 	sm.wp = 0;
 	sm.full = 0;
@@ -578,7 +589,7 @@ static void snmp_head(uint8_t status, uint8_t index)
 	enc_uint(BER_INT, index);
 }
 
-static uint16_t snmp_error(uint8_t status, uint8_t index, uint8_t list)
+static uint16_t snmp_error(uint8_t status, __xdata uint8_t index, __xdata uint8_t list)
 {
 	snmp_head(status, index);
 	if (list == LIST_ECHO) {
