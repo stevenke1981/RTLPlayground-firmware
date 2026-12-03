@@ -1,4 +1,4 @@
-name: Build SIRIVISION_S25G2206FP_V1_1 images
+name: Build Sirivision 4x2.5G+2xSFP+ images
 
 on:
   push:
@@ -8,11 +8,14 @@ on:
 permissions:
   contents: read
 
-env:
-  MACHINE: SIRIVISION_S25G2206FP_V1_1
-
 jobs:
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [SIRIVISION_SR_S25G2206F, SIRIVISION_S25G2206FP_V1_1]
+    env:
+      MACHINE: ${{ matrix.machine }}
     runs-on: ubuntu-latest
     container:
       image: debian:trixie
