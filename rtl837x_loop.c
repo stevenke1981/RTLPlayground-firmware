@@ -279,6 +279,9 @@ void loop_show(void) __banked
 void send_loop(void) __banked
 {
 	static __xdata uint8_t p;
+	/* A plain uint8_t, not a "!= 0" expression: SDCC would keep that in a
+	 * bit spill slot, which costs a byte of the stack's internal RAM. */
+	static __xdata uint8_t blocked;
 
 	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
 	str_code_to_html("{" JSONQUOTE("on") ":");
@@ -293,12 +296,15 @@ void send_loop(void) __banked
 	for (p = MACHINE_MIN_PORT; p <= MACHINE_MAX_PORT; p++) {
 		str_code_to_html("{" JSONQUOTE("port") ":");
 		itoa_html(machine.log_to_phys_port[p]);
+		blocked = 0;
+		if (loop_blocked & PORT_BIT(p))
+			blocked = 1;
 		str_code_to_html("," JSONQUOTE("blocked") ":");
-		bool_to_json((loop_blocked & PORT_BIT(p)) != 0);
+		bool_to_json(blocked);
 		str_code_to_html("," JSONQUOTE("count") ":");
 		itoa_html(loop_count[p]);
 		str_code_to_html("," JSONQUOTE("left") ":");
-		itoa16_html((loop_blocked & PORT_BIT(p)) ? loop_left[p] : 0);
+		itoa16_html(blocked ? loop_left[p] : 0);
 		str_code_to_html("},");
 	}
 	slen -= 1; /* remove the last comma; the port list is never empty */

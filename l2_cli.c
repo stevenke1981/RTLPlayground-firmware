@@ -61,7 +61,11 @@ static uint8_t l2_mac_ok(__xdata uint8_t idx)
 	}
 	if (i == 6)
 		return 0;
-	return memcmp(mac_parse_result, uip_ethaddr.addr, 6) != 0;
+	/* Not "return memcmp(...) != 0": SDCC keeps that comparison in a bit
+	 * spill slot, which costs a byte of the stack's internal RAM. */
+	if (memcmp(mac_parse_result, uip_ethaddr.addr, 6))
+		return 1;
+	return 0;
 }
 
 
