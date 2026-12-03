@@ -958,12 +958,12 @@ bool port_ingress_vlan_filter_get(uint8_t port) __banked
 
 // C1 bit 0: static (no aging); age at C3[4:2] must be non-zero or the
 // entry is invisible to lookup
-static void l2_mgmt_entry_fill(__xdata uint8_t *mac, __xdata uint16_t vlan)
+static void l2_mgmt_entry_fill(__xdata uint8_t *mac, __xdata uint16_t vlan, __xdata uint8_t port)
 {
 	REG_WRITE(RTL837x_TBL_DATA_IN_A, mac[2], mac[3], mac[4], mac[5]);
-	REG_WRITE(RTL837x_TBL_DATA_IN_B, 0x20 | ((CPU_LOGICAL_PORT & 0x3) << 6) | (vlan >> 8),
+	REG_WRITE(RTL837x_TBL_DATA_IN_B, 0x20 | ((port & 0x3) << 6) | (vlan >> 8),
 		  vlan & 0xff, mac[0], mac[1]);
-	REG_WRITE(RTL837x_TBL_DATA_IN_C, 0x00, 0x01, 0x00, (7 << 2) | (CPU_LOGICAL_PORT >> 2));
+	REG_WRITE(RTL837x_TBL_DATA_IN_C, 0x00, 0x01, 0x00, (7 << 2) | (port >> 2));
 }
 
 static void l2_mgmt_tbl_prepare(void)
@@ -974,16 +974,12 @@ static void l2_mgmt_tbl_prepare(void)
 	reg_write_m(RTL837x_TBL_DATA_0);
 }
 
-/** Pin the management MAC to the CPU port; remove_entry deletes it */
-void port_l2_static_mgmt(__xdata uint8_t *mac, __xdata uint16_t vlan, __xdata bool remove_entry) __banked
+/** Static unicast entry on a logical port; remove_entry deletes the (mac, vlan) entry */
+void port_l2_static(__xdata uint8_t *mac, __xdata uint16_t vlan, __xdata uint8_t port, __xdata bool remove_entry) __banked
 {
 	wait_table_ready();
 
-	// vlan 0 = management VLAN disabled: untagged management resolves in
-	// VLAN 1; clients in other VLANs keep their learned entry and age as before
-	if (!vlan)
-		vlan = 1;
-	l2_mgmt_entry_fill(mac, vlan);
+	l2_mgmt_entry_fill(mac, vlan, port);
 	l2_mgmt_tbl_prepare();
 	if (remove_entry) {
 		// a search miss returns index 0, not a slot
@@ -1002,4 +998,14 @@ void port_l2_static_mgmt(__xdata uint8_t *mac, __xdata uint16_t vlan, __xdata bo
 	}
 
 	wait_table_ready();
+}
+
+/** Pin the management MAC to the CPU port; remove_entry deletes it */
+void port_l2_static_mgmt(__xdata uint8_t *mac, __xdata uint16_t vlan, __xdata bool remove_entry) __banked
+{
+	// vlan 0 = management VLAN disabled: untagged management resolves in
+	// VLAN 1; clients in other VLANs keep their learned entry and age as before
+	if (!vlan)
+		vlan = 1;
+	port_l2_static(mac, vlan, CPU_LOGICAL_PORT, remove_entry);
 }

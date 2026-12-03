@@ -21,6 +21,8 @@
 #include "rtl837x_storm.h"
 #include "rtl837x_trap.h"
 #include "rtl837x_cabletest.h"
+#include "rtl837x_l2x.h"
+#include "rtl837x_loop.h"
 #include "sfp.h"
 #include "dhcp.h"
 #include "syslog.h"
@@ -1998,10 +2000,7 @@ void cmd_parser(void) __banked
 			}
 			write_char('\n');
 		} else if (cmd_compare(0, "l2")) {
-			if (cmd_compare(1, "forget"))
-				port_l2_forget();
-			else
-				port_l2_learned();
+			l2_parse();
 		} else if (cmd_compare(0, "igmp")) {
 			if (cmd_compare(1, "on"))
 				igmp_enable();
@@ -2035,6 +2034,8 @@ void cmd_parser(void) __banked
 			} else {
 				cmd_error("hostname [name] - the name must not contain spaces\n");
 			}
+		} else if (cmd_compare(0, "loopdet")) {
+			loop_parse();
 		} else if (cmd_compare(0, "stp")) {
 			stp_parse();
 #ifdef HEALTH

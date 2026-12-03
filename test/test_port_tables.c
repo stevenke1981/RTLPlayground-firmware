@@ -134,6 +134,36 @@ static void t_static_mgmt(void)
 	CHECK(hw_l2_count() == 1, "removing an entry that is not there changes nothing");
 }
 
+static void t_static_port(void)
+{
+	printf("[test] static unicast entry on a user port: add, replace, remove\n");
+	hw_reset();
+	uint8_t mac[6] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x55 };
+	port_l2_static(mac, 5, 6, false);
+	const struct hw_l2 *e = hw_l2_find(mac, 5);
+	CHECK(e != 0, "entry present in VLAN 5");
+	if (e) {
+		uint8_t m[6]; uint16_t vid, p; bool valid, st, mc;
+		hw_l2_decode(e, m, &vid, &p, &valid, &st, &mc);
+		CHECK(valid && st && !mc, "valid, static, unicast");
+		CHECK(vid == 5, "in the VLAN asked for");
+		CHECK(p == 6, "on the port asked for (both port bit fields)");
+	}
+	port_l2_static(mac, 5, 3, false);
+	CHECK(hw_l2_count() == 1, "the same key on another port replaces the entry");
+	e = hw_l2_find(mac, 5);
+	if (e) {
+		uint8_t m[6]; uint16_t vid, p; bool valid, st, mc;
+		hw_l2_decode(e, m, &vid, &p, &valid, &st, &mc);
+		CHECK(p == 3, "and the new port is stored");
+	}
+	port_l2_static(mac, 6, 3, false);
+	CHECK(hw_l2_find(mac, 5) != 0 && hw_l2_find(mac, 6) != 0, "the same MAC in another VLAN is a separate entry");
+	port_l2_static(mac, 5, 3, true);
+	CHECK(hw_l2_find(mac, 5) == 0, "remove_entry deletes the VLAN 5 entry");
+	CHECK(hw_l2_find(mac, 6) != 0, "and leaves the VLAN 6 entry");
+}
+
 static void t_flush(void)
 {
 	printf("[test] flushing a port forgets its learned entries only\n");
@@ -174,6 +204,7 @@ int main(void)
 	t_pvid();
 	t_l2mc();
 	t_static_mgmt();
+	t_static_port();
 	t_flush();
 	t_lag();
 	printf("\n%d checks, %d failed\n", tests_run, tests_failed);

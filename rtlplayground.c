@@ -19,6 +19,7 @@
 #include "rtl837x_bandwidth.h"
 #include "rtl837x_init.h"
 #include "rtl837x_lldp.h"
+#include "rtl837x_loop.h"
 #include "rtl837x_cabletest.h"
 #include "rtl837x_serdes.h"
 #include "dhcp.h"
@@ -1009,6 +1010,8 @@ void handle_rx(void)
 			if (uip_len) {
 				tcpip_output();
 			}
+		} else if (loop_enabled && ETH_IN->ether_type == HTONS(0x9000)) {
+			loop_in();
 		} else if (ETH_IN->ether_type == HTONS(0x0806)) { // ARP
 			if (!management_vlan || management_vlan == rx_packet_vlan) {
 				uip_arp_arpin();
@@ -1267,6 +1270,8 @@ static void handle_tick(void)
 		lacp_timers();
 	health_phase(HEALTH_PH_STP);
 	lldp_tick();
+	if (loop_enabled)
+		loop_tick();
 	health_phase(HEALTH_PH_LLDP);
 	cabletest_tick();
 }

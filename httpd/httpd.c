@@ -9,6 +9,8 @@
 #include "timer.h"
 #include "sessions.h"
 #include "html_data.h"
+#include "rtl837x_l2x.h"
+#include "rtl837x_loop.h"
 
 // #define DEBUG
 #include "debug.h"
@@ -1037,6 +1039,8 @@ newdata:
 			} else if (is_word(q, "/l2_del.json")) {
 				parse_short(q + 17);
 				l2_delete(short_parsed);
+			} else if (is_word(q, "/l2cfg.json")) {
+				send_l2cfg();
 			} else if (is_word(q, "/mirror.json")) {
 				send_mirror();
 			} else if (is_word(q, "/isolation.json")) {
@@ -1045,6 +1049,8 @@ newdata:
 				send_lag();
 			} else if (is_word(q, "/stp.json")) {
 				send_stp();
+			} else if (is_word(q, "/loop.json")) {
+				send_loop();
 			} else if (is_word(q, "/lldp.json")) {
 				send_lldp();
 			} else if (is_word(q, "/stpcnt.json")) {

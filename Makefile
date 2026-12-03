@@ -220,6 +220,8 @@ SRCS = \
 	dns_cli.c \
 	ntp.c \
 	ntp_cli.c \
+	l2_cli.c \
+	loop_cli.c \
 	syslog.c \
 	timer.c \
 	udp_apps.c \
@@ -250,7 +252,9 @@ SRCS += \
 	httpd/page_impl.c \
 	httpd/html_out.c \
 	httpd/sessions.c \
-	httpd/page_stp.c
+	httpd/page_stp.c \
+	rtl837x_l2x.c \
+	rtl837x_loop.c
 SRCS += \
 	uip/uip.c \
 	uip/uip_arp.c \
