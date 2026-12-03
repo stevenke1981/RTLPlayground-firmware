@@ -20,6 +20,7 @@
 | 21ee9b2、549e6cc | 內嵌預設設定 `configs/SIRIVISION_SR_S25G2206F.txt`：備援 IP 192.168.1.199、閘道 192.168.1.254、`ip dhcp`。**不含 MAC**，每台用晶片產生的 MAC，不會互相衝突。 |
 | 1875967 | 新增繁體中文（台灣用語）網頁介面 `LANG.tw`，共 386 個字串。瀏覽器語言為 zh-TW、zh-HK、zh-MO、zh-Hant* 時自動選用。 |
 | 5957472 | 網頁設定編輯器認得 `mac xx:xx:xx:xx:xx:xx` 指令（僅限單播位址）；存檔時新的 `mac` 行會取代舊的。 |
+| 197bbd9 | SFP 資訊新增「波長（TX）」，讀自模組 EEPROM（A0h 60–61）。`ports.json` 新增 `sfp_wl`、`sfp_tech`。使用 BiDi 單芯模組時，可用來確認兩端的發射波長是否互補。 |
 
 映像從 Actions 的 artifact `rtlplayground-SIRIVISION_SR_S25G2206F` 下載：
 
