@@ -11,6 +11,7 @@
 #include "html_data.h"
 #include "rtl837x_l2x.h"
 #include "rtl837x_loop.h"
+#include "rtl837x_qos.h"
 
 // #define DEBUG
 #include "debug.h"
@@ -1051,6 +1052,8 @@ newdata:
 				send_stp();
 			} else if (is_word(q, "/loop.json")) {
 				send_loop();
+			} else if (is_word(q, "/qos.json")) {
+				send_qos();
 			} else if (is_word(q, "/lldp.json")) {
 				send_lldp();
 			} else if (is_word(q, "/stpcnt.json")) {

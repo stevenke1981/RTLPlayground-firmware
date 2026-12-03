@@ -38,7 +38,10 @@ TESTS = $(BUILDDIR)/test_cmd_editor \
         $(BUILDDIR)/test_lacp \
         $(BUILDDIR)/test_igmp \
         $(BUILDDIR)/test_uip_split \
-        $(BUILDDIR)/test_loop
+        $(BUILDDIR)/test_loop \
+        $(BUILDDIR)/test_qos \
+        $(BUILDDIR)/test_psec \
+        $(BUILDDIR)/test_snmp
 
 # The table tests link the register mock and one environment file; stub/
 # stands in for the two headers a firmware build generates.
@@ -91,6 +94,15 @@ $(BUILDDIR)/test_uip_split: test_uip_split.c $(SRCROOT)/uip/uip-split.c | $(BUIL
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
 $(BUILDDIR)/test_loop: test_loop.c hw_mock.c $(SRCROOT)/rtl837x_loop.c $(SRCROOT)/timer.c $(SRCROOT)/httpd/html_out.c | $(BUILDDIR)
+	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
+
+$(BUILDDIR)/test_qos: test_qos.c hw_mock.c $(SRCROOT)/rtl837x_qos.c $(SRCROOT)/qos_cli.c $(SRCROOT)/httpd/html_out.c | $(BUILDDIR)
+	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
+
+$(BUILDDIR)/test_psec: test_psec.c $(TABLE_ENV) $(SRCROOT)/rtl837x_l2x.c $(SRCROOT)/psec_cli.c hw_mock.h | $(BUILDDIR)
+	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@ $(LDFLAGS)
+
+$(BUILDDIR)/test_snmp: test_snmp.c hw_mock.c $(SRCROOT)/snmp.c | $(BUILDDIR)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
 # httpd/httpd.c and uip/uip.c are compiled UNMODIFIED from the firmware tree;

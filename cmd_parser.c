@@ -23,6 +23,8 @@
 #include "rtl837x_cabletest.h"
 #include "rtl837x_l2x.h"
 #include "rtl837x_loop.h"
+#include "rtl837x_qos.h"
+#include "snmp.h"
 #include "sfp.h"
 #include "dhcp.h"
 #include "syslog.h"
@@ -2001,6 +2003,8 @@ void cmd_parser(void) __banked
 			write_char('\n');
 		} else if (cmd_compare(0, "l2")) {
 			l2_parse();
+		} else if (cmd_compare(0, "psec")) {
+			psec_parse();
 		} else if (cmd_compare(0, "igmp")) {
 			if (cmd_compare(1, "on"))
 				igmp_enable();
@@ -2036,6 +2040,10 @@ void cmd_parser(void) __banked
 			}
 		} else if (cmd_compare(0, "loopdet")) {
 			loop_parse();
+		} else if (cmd_compare(0, "qos")) {
+			qos_parse();
+		} else if (cmd_compare(0, "snmp")) {
+			snmp_parse();
 		} else if (cmd_compare(0, "stp")) {
 			stp_parse();
 #ifdef HEALTH

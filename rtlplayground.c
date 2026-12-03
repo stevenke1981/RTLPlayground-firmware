@@ -20,6 +20,7 @@
 #include "rtl837x_init.h"
 #include "rtl837x_lldp.h"
 #include "rtl837x_loop.h"
+#include "rtl837x_l2x.h"
 #include "rtl837x_cabletest.h"
 #include "rtl837x_serdes.h"
 #include "dhcp.h"
@@ -1238,6 +1239,8 @@ static void handle_tick(void)
 
 		// Check for button presses once a second
 		handle_button();
+		if (psec_on)
+			psec_tick();
 		link_irq = 1;
 		// Age the ARP cache: uip_arp_timer() expects a 10 s cadence
 		if (++arp_age_secs >= 10) {
