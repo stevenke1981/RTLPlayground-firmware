@@ -66,6 +66,10 @@ password label, button label, wrong-password message.
 The detection normalises `navigator.language` to its first two
 characters and selects that language if `LANG` has it, otherwise English.
 
+Chinese is split by script: `zh-TW`, `zh-HK`, `zh-MO` and any `zh-Hant*` tag
+select `tw` (Traditional Chinese, Taiwan terminology); every other `zh*` tag
+selects `zh` (Simplified Chinese). `login.html` applies the same rule.
+
 ## Two Translation Mechanisms
 
 ### (A) `data-i18n` attributes (declarative, for HTML)
