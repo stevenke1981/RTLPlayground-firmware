@@ -54,13 +54,20 @@ jobs:
             echo
             echo "| segment | bytes |"
             echo "| ------- | ----: |"
-            for s in HOME CSEG BANK1 BANK2 BANK3 BANK4 XSEG; do echo "| $s | $(seg $s) |"; done
+            for s in HOME CSEG CONST BANK1 BANK2 BANK3 BANK4 XSEG; do echo "| $s | $(seg $s) |"; done
             echo "| stack available | $(sed -rn 's/.*[Ss]tack starts at.* with ([0-9]+) bytes available.*/\1/p' "$out/rtlplayground.mem") |"
             for f in "$out"/html_min/*; do echo "| web $(basename "$f") gz | $(gzip -9c "$f" | wc -c) |"; done
           } | tee -a "$GITHUB_STEP_SUMMARY"
           mkdir -p buildinfo && cp "$out"/rtlplayground.map "$out"/rtlplayground.mem buildinfo/
 
+      # A direct call into another code bank links but crashes at run time
+      - name: Bank-crossing lint and stack check
+        run: |
+          echo "asm files: $(find output/"$MACHINE" -name '*.asm' | wc -l)"
+          python3 tools/bank_lint.py "output/$MACHINE" --stack-min 140
+
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: buildinfo-${{ env.MACHINE }}
           path: buildinfo/
