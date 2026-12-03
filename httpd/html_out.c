@@ -16,8 +16,8 @@ void bool_to_json(char c)
 //  Convert uint8_t to ascii HEX char.
 void byte_to_html(uint8_t val)
 {
-	outbuf[slen++] = itohex(val >> 4);
-	outbuf[slen++] = itohex(val);
+	char_to_html(itohex(val >> 4));
+	char_to_html(itohex(val));
 }
 
 void char_to_html(char c)
@@ -35,17 +35,22 @@ void itoa_html(uint8_t v)
 	// That have to print all the next numbers.
 	uint8_t print_zeros = t;
 	if (print_zeros)
-		outbuf[slen++] = '0' + t;
+		char_to_html('0' + t);
 	t = (v / 10) % 10;
 	print_zeros |= t;
 	if (print_zeros)
-		outbuf[slen++] = '0' + t;
-	outbuf[slen++] = '0' + (v % 10);
+		char_to_html('0' + t);
+	char_to_html('0' + (v % 10));
 }
 
 void str_code_to_html(__code const char *s)
 {
-	while (*s) char_to_html(*s++);
+	/* Same bytes as one char_to_html() per character; slen is stored once. */
+	__xdata uint16_t n = slen;
+
+	while (*s)
+		outbuf[n++] = *s++;
+	slen = n;
 }
 
 void json_add_array_string_item(__code const char *item) {

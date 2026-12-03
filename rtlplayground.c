@@ -320,24 +320,31 @@ void itoa_no_syslog(uint8_t v)
  * byte and would start paying for 16-bit divisions it does not need. */
 void itoa_short(uint16_t v)
 {
-	uint8_t t = v / 10000;
-	uint8_t print_zeros = t;
+	/* Digits by repeated subtraction: SDCC's 16-bit / and % are library
+	 * calls. Each digit is at most 9 (6 for the first), so each loop is short. */
+	uint8_t t = 0;
+	uint8_t print_zeros;
 
+	while (v >= 10000u) { v -= 10000u; t++; }
+	print_zeros = t;
 	if (print_zeros)
 		write_char('0' + t);
-	t = (v / 1000) % 10;
+	t = 0;
+	while (v >= 1000u) { v -= 1000u; t++; }
 	print_zeros |= t;
 	if (print_zeros)
 		write_char('0' + t);
-	t = (v / 100) % 10;
+	t = 0;
+	while (v >= 100u) { v -= 100u; t++; }
 	print_zeros |= t;
 	if (print_zeros)
 		write_char('0' + t);
-	t = (v / 10) % 10;
+	t = 0;
+	while (v >= 10u) { v -= 10u; t++; }
 	print_zeros |= t;
 	if (print_zeros)
 		write_char('0' + t);
-	write_char('0' + (v % 10));
+	write_char('0' + v);
 }
 
 
@@ -723,23 +730,6 @@ void get_random_32(void)
 	reg_read_m(RTL837X_RAND_NUM0);
 }
 
-
-/* Read flash using the MMIO capabilities of the DW8051 core
- * Bank is < 0x3f and is the MSB
- * addr gives the address in the bank
- * Note that the address in the flash memory is not simply 0xbbaddr, because
- * the size of a bank is merely 0xc000.
- */
-uint8_t read_flash(uint8_t bank, __code const uint8_t *addr)
-{
-	uint8_t v;
-	uint8_t current_bank = PSBANK;
-
-	PSBANK = bank;
-	v = *addr;
-	PSBANK = current_bank;
-	return v;
-}
 
 /*
  * Read a SerDes register in the SoC
