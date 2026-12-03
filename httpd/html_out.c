@@ -16,8 +16,10 @@ void bool_to_json(char c)
 //  Convert uint8_t to ascii HEX char.
 void byte_to_html(uint8_t val)
 {
-	char_to_html(itohex(val >> 4));
-	char_to_html(itohex(val));
+	/* Written inline: a call per digit would keep val alive across calls,
+	 * and SDCC then spills it to internal RAM, which costs stack. */
+	outbuf[slen++] = itohex(val >> 4);
+	outbuf[slen++] = itohex(val);
 }
 
 void char_to_html(char c)
@@ -35,12 +37,12 @@ void itoa_html(uint8_t v)
 	// That have to print all the next numbers.
 	uint8_t print_zeros = t;
 	if (print_zeros)
-		char_to_html('0' + t);
+		outbuf[slen++] = '0' + t;
 	t = (v / 10) % 10;
 	print_zeros |= t;
 	if (print_zeros)
-		char_to_html('0' + t);
-	char_to_html('0' + (v % 10));
+		outbuf[slen++] = '0' + t;
+	outbuf[slen++] = '0' + (v % 10);
 }
 
 void str_code_to_html(__code const char *s)

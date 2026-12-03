@@ -133,10 +133,15 @@ def main(argv=None):
         elif BANK_RE.match(callee) and callee != caller:
             failures.append(f"{module}: {func} -> {target} ({caller} -> {callee})")
 
+    # If most targets cannot be placed, the map or label parsing has drifted
+    # and a PASS would guard nothing.
+    if unresolved * 2 > len(sites):
+        notrun = f"{unresolved} of {len(sites)} call targets unresolved"
+
     if args.stack_min is not None:
         avail = stack_available(build / "rtlplayground.mem")
         if avail is None:
-            notrun = "stack figure not found in rtlplayground.mem"
+            notrun = notrun or "stack figure not found in rtlplayground.mem"
         elif avail < args.stack_min:
             failures.append(f"stack: {avail} bytes available, need >= {args.stack_min}")
 
