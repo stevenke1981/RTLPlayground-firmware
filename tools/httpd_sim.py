@@ -607,6 +607,8 @@ class Handler(SimpleHTTPRequestHandler):
                     "sfp_vendor": "OEM",
                     "sfp_model": "10G-SFP+",
                     "sfp_serial": "12345678",
+                    "sfp_wl": "0x0352",
+                    "sfp_tech": "0x00",
                     "sfp_options": "0x68",
                     "sfp_temp": f"0x{0x28fb + secrets.randbelow(100):04x}",
                     "sfp_vcc": f"0x{0x7eda + secrets.randbelow(100):04x}",

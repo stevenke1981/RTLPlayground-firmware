@@ -78,6 +78,7 @@ var LANG = {
         p_up: "up",
         p_pkts: "pkts",
         p_module: "Module",
+        p_wl: "Wavelength (TX)",
         p_temp: "Temperature",
         p_vcc: "Vcc",
         p_txbias: "TX bias",
@@ -464,6 +465,7 @@ var LANG = {
         p_up: "アップ",
         p_pkts: "pkts",
         p_module: "モジュール",
+        p_wl: "波長 (TX)",
         p_temp: "温度",
         p_vcc: "電圧",
         p_txbias: "TX バイアス",
@@ -775,6 +777,7 @@ var LANG = {
         p_up: "已连接",
         p_pkts: "个包",
         p_module: "模块",
+        p_wl: "波长 (TX)",
         p_temp: "温度",
         p_vcc: "供电电压",
         p_txbias: "TX 偏置电流",
@@ -1162,6 +1165,7 @@ var LANG = {
         p_up: "已連線",
         p_pkts: "個封包",
         p_module: "模組",
+        p_wl: "波長（TX）",
         p_temp: "溫度",
         p_vcc: "供電電壓",
         p_txbias: "TX 偏壓電流",
@@ -1547,6 +1551,7 @@ var LANG = {
         p_up: "activo",
         p_pkts: "paquetes",
         p_module: "Módulo",
+        p_wl: "Longitud de onda (TX)",
         p_temp: "Temperatura",
         p_vcc: "Vcc",
         p_txbias: "Polarización TX",
@@ -1939,6 +1944,7 @@ var LANG = {
         p_up: "Actif",
         p_pkts: "paquets",
         p_module: "Module",
+        p_wl: "Longueur d'onde (TX)",
         p_temp: "Température",
         p_vcc: "Vcc",
         p_txbias: "TX biais",
@@ -2327,6 +2333,7 @@ var LANG = {
         p_up: "verbunden",
         p_pkts: "Pakete",
         p_module: "Modul",
+        p_wl: "Wellenlänge (TX)",
         p_temp: "Temperatur",
         p_vcc: "Vcc",
         p_txbias: "TX-Bias",
@@ -3280,6 +3287,9 @@ function portRows(p) {
     rows.push([t("st_rxb"), BigInt(p.rxB) + " " + t("p_pkts")]);
     if (p.isSFP) {
         if (p.sfp_vendor) rows.push([t("p_module"), [p.sfp_vendor, p.sfp_model, p.sfp_serial].filter(Boolean).join(" / ")]);
+        // EEPROM wavelength is the transmitter's; copper cables (byte 8 bits 2-3) store compliance codes there
+        var wl = p.sfp_wl && p.sfp_wl.length > 2 ? pU16(p.sfp_wl) : 0;
+        if (wl && !(parseInt(p.sfp_tech, 16) & 0x0c)) rows.push([t("p_wl"), wl + " nm"]);
         var ext = p.sfp_options & 0x40;
         if (ext) {
             var tx = calSO(pU16(p.sfp_txpower), p.sfp_txpower_cal) / 10000;

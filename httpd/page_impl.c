@@ -945,6 +945,12 @@ void send_ports(void)
 				str_x_to_html(sfp_module_model[sfp]);
 				str_code_to_html("\"," JSONQUOTE("sfp_serial") ":\"");
 				str_x_to_html(sfp_module_serial[sfp]);
+				// SFF-8472 A0h bytes 60-61: laser wavelength in nm (cable compliance for
+				// passive/active copper, which byte 8 bits 2-3 flag)
+				str_code_to_html("\"," JSONQUOTE("sfp_wl") ":\"0x");
+				sfp_send_data(sfp, 60, 2);
+				str_code_to_html("\"," JSONQUOTE("sfp_tech") ":\"0x");
+				sfp_send_data(sfp, 8, 1);
 				str_code_to_html("\"," JSONQUOTE("sfp_los") ":");
 				if (machine.sds_settings[sfp].sds_settings_t.sfp.pin_los == GPIO_NA) {
 					str_code_to_html("null");

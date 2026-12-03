@@ -304,7 +304,7 @@ Object representing static and LACP lags
     {"port":1,"name":"","isSFP":false,"enabled":true,"adv":["2.5G","1G","100M-FD","100M-HD","10M-HD","10M-FD"],"mtu":"0x3fff"},
     {"port":2,"name":"","isSFP":false,"enabled":true,"adv":["2.5G","1G","100M-FD","100M-HD","10M-HD","10M-FD"],"mtu":"0x3fff"},
     ...
-    {"port":9,"name":"","isSFP":true,"enabled":true,"sfp_options":"0x68","sfp_temp":"0x2640","sfp_vcc":"0x83bd","sfp_txbias":"0x0bb8","sfp_txpower":"0x1390","sfp_rxpower":"0x09c0","sfp_state":"0x02","sfp_vendor":"OEM","sfp_model":"SOD-10GT-I","sfp_serial":"A1A1A1A1A1A1","sfp_los":1,"mtu":"0x3fff"}
+    {"port":9,"name":"","isSFP":true,"enabled":true,"sfp_options":"0x68","sfp_temp":"0x2640","sfp_vcc":"0x83bd","sfp_txbias":"0x0bb8","sfp_txpower":"0x1390","sfp_rxpower":"0x09c0","sfp_state":"0x02","sfp_vendor":"OEM","sfp_model":"SOD-10GT-I","sfp_serial":"A1A1A1A1A1A1","sfp_wl":"0x0352","sfp_tech":"0x00","sfp_los":1,"mtu":"0x3fff"}
 ]
 ```
 | Property | Description
@@ -315,6 +315,8 @@ Object representing static and LACP lags
 | `enabled` | Is port enabled/disabled in the firmware
 | `adv` | List of advertised link modes
 | `mtu` | Maximum Transmission Unit
+| `sfp_wl` | SFP only: EEPROM A0h bytes 60-61, laser (transmit) wavelength in nm; a compliance code instead for copper cables
+| `sfp_tech` | SFP only: EEPROM A0h byte 8, SFP+ cable technology (bit 2 passive, bit 3 active copper cable)
 
 ## stp
 ```json
