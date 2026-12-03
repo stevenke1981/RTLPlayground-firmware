@@ -6,9 +6,11 @@ changes are needed.
 
 ## Architecture
 
-All translation logic lives at the top of `html/app.js`:
+The `LANG` table lives in `html/lang.js`, which `index.html` loads before
+`html/app.js`; the rest of the translation logic is at the top of `app.js`:
 
-- A `LANG` object with one sub-object per language (`en`, `ja`, `zh`)
+- A `LANG` object with one sub-object per language (`en`, `ja`, `zh`,
+  `tw`, `es`, `fr`, `de`)
 - Language auto-detection (browser language, overridden by the
   `rtl_lang` key in `localStorage`, which the language selector in the
   System section writes)
@@ -28,7 +30,7 @@ it carries its own five strings per language in an inline table.
 
 ## How to Add a New Language
 
-### 1. Add a dictionary entry in `html/app.js`
+### 1. Add a dictionary entry in `html/lang.js`
 
 Append a sub-object to `LANG`. Every key from `LANG.en` should be present:
 
@@ -99,11 +101,12 @@ Strings that are identical in every language (`10M`, `2.5G`, `MAC`,
 
 ## Size Considerations
 
-- Each language adds roughly 3 KB to `app.js` before compression; the
+- Each language adds roughly 3 KB to `lang.js` before compression; the
   build gzips the file, so the flash cost of a language is closer to 1 KB
 - The largest embedded file must stay below 64 KB after compression
-  (`uint16_t` length in the file table); `app.js` with three languages
-  is about 29 KB compressed
+  (`uint16_t` length in the file table). The strings were moved out of
+  `app.js` into `lang.js` when seven languages brought `app.js` close to
+  that limit; each file now has its own 64 KB budget
 
 ## Build
 

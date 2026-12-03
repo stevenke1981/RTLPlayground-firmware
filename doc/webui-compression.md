@@ -23,12 +23,13 @@ html/  --(minify.py)-->  output/html_min/  --(fileadder -z)-->  flash image
   between via the URL hash.  `login.html` stays separate because it is
   the authentication gate and is self-contained (its own styles and
   strings), so nothing else is served before login.  Only these two
-  pages plus `app.js` and the favicon are embedded; the stylesheet and
+  pages plus `lang.js`, `app.js` and the favicon are embedded; the stylesheet and
   the theme bootstrap are inline in `index.html`.
-- All JavaScript (translation table, shared helpers, navigation and the
-  per-section code) lives in one `html/app.js` that the page loads as
-  its only script, so the browser fetches it once and gzip can compress
-  across all of it.  A section starts its pollers when it is shown and
+- The translation table lives in `html/lang.js`; all other JavaScript
+  (shared helpers, navigation and the per-section code) lives in
+  `html/app.js`.  The page loads the two scripts in that order; each is
+  fetched once, and keeping the table separate gives each file its own
+  64 KB compressed budget.  A section starts its pollers when it is shown and
   stops them when it is left; re-entering a section refetches the data.
 - `fileadder -z` gzip-compresses every file (zlib, gzip format,
   `Z_BEST_COMPRESSION`) when it generates the file table
