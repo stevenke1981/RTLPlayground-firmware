@@ -15,8 +15,8 @@
 #include "phy.h"
 #include "machine.h"
 
-#pragma codeseg BANK1
-#pragma constseg BANK1
+#pragma codeseg BANK4
+#pragma constseg BANK4
 
 extern __code const uint8_t * __code const hex;
 extern __code const uint16_t bit_mask[16];
@@ -828,18 +828,6 @@ void port_eee_status_all(void) __banked
 		port_eee_status(i);
 	}
 }
-
-/*
- * Enable RLDP, Realtek's version of LLDP
- */
-void port_rldp_on(__xdata uint16_t p_ms)
-{
-	REG_WRITE(RTL8373_RLDP_TIMER, p_ms >> 8, p_ms, p_ms >> 8, p_ms);
-
-	REG_SET(RTL837X_RMA0_CONF, 0x00000000); // R4ecc
-	REG_SET(RTL837X_RMA_CONF, 0x00000000); // R4ecc
-}
-
 
 /*
  * Reads the member port bitmask of a Link Aggregation Group.
