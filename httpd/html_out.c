@@ -45,6 +45,27 @@ void itoa_html(uint8_t v)
 	outbuf[slen++] = '0' + (v % 10);
 }
 
+/* In common code, so that the BANK4 JSON senders can use it too. */
+void itoa16_html(uint16_t v) /* up to five digits (65535) */
+{
+	/* Digits by repeated subtraction (no 16-bit / or %, see itoa_short). */
+	uint8_t print_zeros = 0;
+	uint8_t d = 0;
+
+	while (v >= 10000u) { v -= 10000u; d++; }
+	if (d) { char_to_html('0' + d); print_zeros = 1; }
+	d = 0;
+	while (v >= 1000u) { v -= 1000u; d++; }
+	if (d || print_zeros) { char_to_html('0' + d); print_zeros = 1; }
+	d = 0;
+	while (v >= 100u) { v -= 100u; d++; }
+	if (d || print_zeros) { char_to_html('0' + d); print_zeros = 1; }
+	d = 0;
+	while (v >= 10u) { v -= 10u; d++; }
+	if (d || print_zeros) char_to_html('0' + d);
+	char_to_html('0' + v);
+}
+
 void str_code_to_html(__code const char *s)
 {
 	/* Same bytes as one char_to_html() per character; slen is stored once. */

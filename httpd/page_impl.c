@@ -78,26 +78,6 @@ void json_char_to_html(uint8_t c)
 	outbuf[slen++] = c;
 }
 
-void itoa16_html(uint16_t v) /* up to five digits (65535) */
-{
-	/* Digits by repeated subtraction (no 16-bit / or %, see itoa_short). */
-	uint8_t print_zeros = 0;
-	uint8_t d = 0;
-
-	while (v >= 10000u) { v -= 10000u; d++; }
-	if (d) { char_to_html('0' + d); print_zeros = 1; }
-	d = 0;
-	while (v >= 1000u) { v -= 1000u; d++; }
-	if (d || print_zeros) { char_to_html('0' + d); print_zeros = 1; }
-	d = 0;
-	while (v >= 100u) { v -= 100u; d++; }
-	if (d || print_zeros) { char_to_html('0' + d); print_zeros = 1; }
-	d = 0;
-	while (v >= 10u) { v -= 10u; d++; }
-	if (d || print_zeros) char_to_html('0' + d);
-	char_to_html('0' + v);
-}
-
 static void temp_to_html(void)
 {
 	int16_t v;
