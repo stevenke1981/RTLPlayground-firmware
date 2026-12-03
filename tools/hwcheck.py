@@ -165,8 +165,16 @@ def check_info(sw, log, args):
     except OSError:
         head = ""
     ver = info.get("sw_ver", "")
-    if head:
-        log.result("firmware matches this checkout", head in ver, f"switch {ver}, checkout {head}")
+    m = re.search(r"-([0-9a-f]{7,})", ver)
+    if head and m:
+        # Commits that change only docs or tools leave the firmware as it was.
+        same = subprocess.run(["git", "diff", "--quiet", m.group(1), "HEAD", "--", ":(top)",
+                               ":(top,exclude)doc", ":(top,exclude)tools", ":(top,exclude,glob)**/*.md"],
+                              cwd=os.path.dirname(os.path.abspath(__file__))).returncode == 0
+        log.result("firmware matches this checkout", same,
+                   f"switch {ver}, checkout {head}" + ("" if same else ": flash the current build"))
+    elif head:
+        log.result("firmware matches this checkout", False, f"switch {ver}, checkout {head}")
     for path in ("/l2cfg.json", "/loop.json", "/qos.json"):
         try:
             sw.get(path)
