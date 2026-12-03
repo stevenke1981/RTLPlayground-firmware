@@ -56,11 +56,14 @@ The raw register words are at `GET /qos.json`, see [api.md](api.md).
 ## Not yet verified on hardware
 - The effect on the wire: which queue is served first, and whether the
   priorities change the forwarding order under load.
-- Read-back of `PORT_PRI` and `PORT_PRI_DUP` after a write (open item in the
-  register notes in `rtl837x_qos.c`).
 - The weight words are taken from the register notes, not from a measurement.
-- The power-on values of the maps. The `hw` mode restores whatever the switch
-  had before the first change, and that value is not documented here.
+
+Measured on an SR-S25G2206F running 9b92a3a, 2026-12-03:
+- **Power-on values:**
+  - zero: PRI_WEIGHT, PORT_WEIGHT_SEL, PORT_PRI, PORT_PRI_DUP and the DSCP map
+  - 0x76543210 (identity): the 802.1p map, QID_TO_PRI and every queue map
+- **Read-back:** after `qos pri 2 5`, both PORT_PRI and PORT_PRI_DUP read
+  0x00028000 (logical port 5). The `qos 1p` map also reads back as written.
 ## 變更歷史
 | 日期 | 內容 |
 |------|------|
