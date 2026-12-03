@@ -37,7 +37,13 @@ jobs:
       - name: Build firmware image (direct flash / RTLPlayground upgrade)
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          make CI=1 MACHINE="$MACHINE"
+          cfg="configs/$MACHINE.txt"
+          if [ -f "$cfg" ]; then
+            echo "Embedding default config $cfg"; cat "$cfg"
+            make CI=1 MACHINE="$MACHINE" CONFIG="$cfg"
+          else
+            make CI=1 MACHINE="$MACHINE"
+          fi
 
       - name: Build OEM web upgrade image
         run: make -C installer
