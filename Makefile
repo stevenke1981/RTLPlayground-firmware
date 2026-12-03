@@ -253,7 +253,6 @@ SRCS += \
 	httpd/page_stp.c
 SRCS += \
 	uip/uip.c \
-	uip/uiplib.c \
 	uip/uip_arp.c \
 	uip/uip-fw.c \
 	uip/uip-neighbor.c \

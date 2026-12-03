@@ -311,11 +311,6 @@ uint8_t cmd_parse_port_cpu_separator(uint8_t idx) {
 }
 
 
-// check if the cmd_buffer[idx] is a SPACE.
-__bit cmd_is_space(uint8_t idx) {
-	return cmd_buffer[idx] == ' ';
-}
-
 // check if the cmd_buffer[idx] is a SPACE or NUL.
 __bit cmd_is_space_or_nul(uint8_t idx) {
 	uint8_t c = cmd_buffer[idx];

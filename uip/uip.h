@@ -187,13 +187,6 @@ typedef uip_ip4addr_t uip_ipaddr_t;
  */
 void uip_init(void) __banked;
 
-/**
- * uIP initialization function.
- *
- * This function may be used at boot time to set the initial ip_id.
- */
-void uip_setipid(u16_t id);
-
 /** @} */
 
 /**
@@ -450,20 +443,6 @@ void uip_setipid(u16_t id);
 void uip_listen(u16_t port) __banked;
 
 /**
- * Stop listening to the specified port.
- *
- * \note Since this function expects the port number in network byte
- * order, a conversion using HTONS() or htons() is necessary.
- *
- \code
- uip_unlisten(HTONS(80));
- \endcode
- *
- * \param port A 16-bit port number in network byte order.
- */
-void uip_unlisten(u16_t port) __banked;
-
-/**
  * Connect to a remote host using TCP.
  *
  * This function is used to start a new connection to the specified
@@ -495,7 +474,9 @@ void uip_unlisten(u16_t port) __banked;
  * or NULL if no connection could be allocated.
  *
  */
+#if UIP_ACTIVE_OPEN
 __xdata struct uip_conn *uip_connect(__xdata uip_ipaddr_t *ripaddr, __xdata u16_t port) __banked;
+#endif /* UIP_ACTIVE_OPEN */
 
 
 

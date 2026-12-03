@@ -181,7 +181,9 @@ typedef unsigned short uip_stats_t;
  *
  * \hideinitializer
  */
-#define UIP_CONF_STATISTICS      1
+#ifndef UIP_CONF_STATISTICS
+#define UIP_CONF_STATISTICS      0
+#endif /* UIP_CONF_STATISTICS */
 
 /* Here we include the header file for the application(s) we use in
    our project. */
