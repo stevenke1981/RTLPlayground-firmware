@@ -389,6 +389,13 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         </div>
         <p class="small mut" style="margin-top:8px" data-i18n="l2_age_hint">Learned addresses are forgotten after this time without traffic</p>
       </div>
+      <div class="card"><h2 data-i18n="ps_title">Port security</h2>
+        <div class="scrollx" style="margin-top:10px"><table class="t" id="pstable">
+          <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="ps_limit">Address limit</th><th data-i18n="ps_learned">Learned</th><th></th></tr></thead>
+          <tbody></tbody></table></div>
+        <div style="margin-top:10px"><button class="ctl pri" id="psapply" data-i18n="c_apply">Apply</button></div>
+        <p class="small mut" style="margin-top:8px" data-i18n="ps_hint">Empty means no limit. Changing a limit clears the addresses learned on that port.</p>
+      </div>
     </section>
 
     <section class="tab" id="tab-mirror">
@@ -460,6 +467,32 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
       </div>
     </section>
 
+    <section class="tab" id="tab-qos">
+      <div class="card"><h2 data-i18n="q_title">Priority classification</h2>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end">
+          <label><span class="small mut" data-i18n="q_trust">Priority source</span><br><select class="in" id="qtrust">
+            <option value="hw" data-i18n="q_trust_hw">Chip default</option>
+            <option value="port" data-i18n="q_trust_port">Port default priority</option>
+            <option value="1p" data-i18n="q_trust_1p">802.1p tag, then DSCP</option>
+            <option value="dscp" data-i18n="q_trust_dscp">DSCP, then 802.1p tag</option></select></label>
+        </div>
+        <div class="scrollx" style="margin-top:12px"><table class="t" id="qmap">
+          <thead><tr><th></th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr></thead>
+          <tbody></tbody></table></div>
+        <p class="small mut" id="qdmix" style="display:none;margin-top:6px" data-i18n="q_mixed">The chip holds different values inside this class</p>
+      </div>
+      <div class="card"><h2 data-i18n="q_portpri">Default priority</h2>
+        <div class="scrollx"><table class="t" id="qports">
+          <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="q_portpri">Default priority</th></tr></thead>
+          <tbody></tbody></table></div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+        <button class="ctl pri" id="qapply" data-i18n="c_apply">Apply</button>
+        <button class="ctl" id="qrefresh" data-i18n="c_refresh">Refresh</button>
+      </div>
+      <p class="small mut" style="margin-top:8px" data-i18n="q_note">Queues only take effect when a port is congested</p>
+    </section>
+
     <section class="tab" id="tab-system">
       <div class="grid2">
         <div class="card"><h2 data-i18n="sy_network">Network</h2>
@@ -485,6 +518,10 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
             <input class="in" id="sy-sysip" style="flex:1;min-width:0;width:0" data-i18n-p="sy_sysip">
             <span class="small mut" data-i18n="sy_port">Port</span>
             <input class="in" id="sy-sysport" style="width:64px" type="number" min="1" max="65535"></div>
+          <label class="row" style="justify-content:space-between"><span data-i18n="i_snmp">SNMP (v1/v2c, read-only)</span>
+            <span class="switch"><input type="checkbox" id="sy-snmp"><i></i></span></label>
+          <label class="row"><span class="lb" data-i18n="sy_snmpcomm">Community</span><input class="in" id="sy-snmpcomm" type="password" maxlength="16" pattern="[\w.\-]+" autocomplete="off" spellcheck="false"></label>
+          <p class="small mut" style="margin-top:-4px;margin-bottom:10px" data-i18n="sy_snmp_hint">SNMP v1/v2c sends the community name unencrypted. Use it on a trusted management network only.</p>
           <label class="row" style="justify-content:space-between"><span data-i18n="sy_sesstmo">Session timeout (s)</span>
             <input class="in" id="sy-sesstmo" style="width:80px" type="number" min="1" max="65535"></label>
           <p class="small mut" data-i18n="sy_services_note">Service state reflects the startup config; runtime state is not readable.</p>

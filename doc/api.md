@@ -17,6 +17,7 @@ The following endpoints are supported:
  * /loop.json
  * /mirror.json
  * /ports.json
+ * /qos.json
  * /stp.json
  * /stpcnt.json
  * /storm.json
@@ -214,13 +215,22 @@ Static entries (`type` `s`) are added with `l2 static <mac> <vid> <port>` and re
 
 ## l2cfg
 ```json
-{"age":300,"ageraw":"0x000005dc"}
+{
+    "age":300,"ageraw":"0x000005dc",
+    "psec":{"act":1,"ports":[{"port":1,"limit":4160,"count":3,"full":false}, ...]}
+}
 ```
 
 | Property | Description
 |----------|------------
 | `age` | MAC address ageing time in seconds, set with `l2 age <seconds>` (10 to 13107)
 | `ageraw` | Value of the ageing register, hexadecimal. The register holds `age` times 5; this factor is not yet verified on hardware
+| `psec.act` | Chip-wide action field (bits 1:0 of register 0x4f80) when a port has reached its limit. Read only: its meaning is not yet measured on the switch, so there is no command to change it
+| `psec.ports` | Port security state per physical port
+| `psec.ports[].port` | Physical port number
+| `psec.ports[].limit` | Address limit (`psec <port> <1-4096>`); 4160 or more means no limit (`psec <port> off`)
+| `psec.ports[].count` | Learned addresses on the port, the same count as `macs` in `/traffic.json`
+| `psec.ports[].full` | true while the count has reached the limit
 
 ## lag
 ```json
@@ -357,6 +367,28 @@ Object representing static and LACP lags
 | `sfp_conn` | SFP only: EEPROM A0h byte 2, connector type (SFF-8024: 0x01 SC, 0x07 LC, 0x22 RJ45, 0x23 no separable connector)
 | `sfp_len` | SFP only: EEPROM A0h bytes 14-19, rated length: SMF km, SMF 100 m, OM2 10 m, OM1 10 m, OM4 10 m (copper: m), OM3 10 m
 | `sfp_thr` | SFP with diagnostics only: EEPROM A2h bytes 0-39, alarm/warning thresholds (high alarm, low alarm, high warning, low warning) for temperature, Vcc, TX bias, TX power, RX power, in the same raw units as the readings
+
+## qos
+```json
+{
+    "w":"0x00811201","sel":"0x00000000","pp":"0x00000000","p1":"0x76543210",
+    "dscp":["0x00000000","0x00000000","0x00000000","0x00000000","0x00000000","0x00000000","0x00000000"],
+    "ports":[{"port":1,"log":4,"q":"0x76543210"}, ...]
+}
+```
+Raw register values; the page decodes them.
+
+| Property | Description
+|----------|------------
+| `w` | Weight word, register 0x5198 (table 0). Bits 24:0 select the priority source: 0x0811201 port default priority, 0x0811030 802.1p, 0x0814024 DSCP; any other value is the chip default (`qos trust`)
+| `sel` | Port weight table select, register 0x51a0
+| `pp` | Port default priority, register 0x5170: 3 bits per logical port at `log` times 3
+| `p1` | 802.1p to priority, register 0x5174: 3 bits per PCP at PCP times 4
+| `dscp` | DSCP to priority, registers 0x5178 to 0x5190: code point d sits at register d / 10, bit offset (d % 10) times 3. The class of d is d / 8 (`qos dscp`)
+| `ports` | One entry per machine port
+| `ports[].port` | Physical port number
+| `ports[].log` | Logical port index used by the registers
+| `ports[].q` | Priority to queue, register 0x51a4 + 4 times `log`: 3 bits per priority at priority times 4 (`qos 1p`, `qos queue`)
 
 ## stp
 ```json

@@ -26,6 +26,9 @@ L2_MAX_TRANSFER = 5
 class CommandError(Exception):
     """A command the firmware answers with 400 (parse or range error)."""
 
+QOS_TRUST_WORDS = {"port": 0x0811201, "1p": 0x0811030, "dscp": 0x0814024}
+PSEC_OFF = 4160  # boot value of the limit register: 4096 entries can never reach it
+
 ROOT = Path.cwd().resolve()
 
 machine_config = {
@@ -58,6 +61,16 @@ state = {
     "loop_on": False,
     "loop_interval": 5,
     "loop_recover": 60,
+    "qos_w": 0x00811201,
+    "qos_saved_w": None,
+    "qos_pp": 0,
+    "qos_p1": 0x76543210,
+    "qos_dscp": [0] * 64,
+    "qos_qmap": [0, 1, 2, 3, 4, 5, 6, 7],
+    "psec_act": 1,
+    "psec_limit": {p: PSEC_OFF for p in range(1, PORTS + 1)},
+    "snmp_on": False,
+    "snmp_community": "public",
     "mgmt_vlan": 1,
     "lacp_enabled": True,
     "lags": [
@@ -119,6 +132,7 @@ class Handler(SimpleHTTPRequestHandler):
             "/lag.json": self._api_lag,
             "/mirror.json": self._api_mirror,
             "/ports.json": self._api_ports,
+            "/qos.json": self._api_qos,
             "/traffic.json": self._api_traffic,
             "/storm.json": self._api_storm,
             "/stp.json": self._api_stp,
@@ -368,6 +382,9 @@ class Handler(SimpleHTTPRequestHandler):
             "laghash": self._parse_laghash,
             "l2": self._parse_l2,
             "loopdet": self._parse_loopdet,
+            "qos": self._parse_qos,
+            "psec": self._parse_psec,
+            "snmp": self._parse_snmp,
         }
 
     def remove_vlan(self, id):
@@ -874,7 +891,120 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _api_l2cfg(self):
         age = state["l2_age"]
-        return {"age": age, "ageraw": f"0x{age * 5:08x}"}
+        return {
+            "age": age,
+            "ageraw": f"0x{age * 5:08x}",
+            "psec": {
+                "act": state["psec_act"],
+                "ports": [self._psec_port(p) for p in range(1, PORTS + 1)],
+            },
+        }
+
+    def _psec_port(self, port):
+        limit = state["psec_limit"][port]
+        count = sum(1 for e in l2_entries if e["port"] == port and e["type"] == "l")
+        return {
+            "port": port,
+            "limit": limit,
+            "count": count,
+            "full": limit < PSEC_OFF and count >= limit,
+        }
+
+    def _parse_psec(self, pieces):
+        args = pieces[1:]
+        if not args:
+            return f"Port security, action field {state['psec_act']}".encode()
+        # no "psec action": the firmware does not offer it until it is measured
+        if len(args) != 2 or not args[0].isdigit() or not 1 <= int(args[0]) <= PORTS:
+            raise CommandError("usage: psec [<port> <1-4096>|<port> off]")
+        port = int(args[0])
+        if args[1] == "off":
+            state["psec_limit"][port] = PSEC_OFF
+            return None
+        if not (args[1].isdigit() and 1 <= int(args[1]) <= 4096):
+            raise CommandError("limit must be 1-4096")
+        # Setting a limit flushes the port's learned entries (static ones stay).
+        l2_entries[:] = [e for e in l2_entries if not (e["port"] == port and e["type"] == "l")]
+        state["psec_limit"][port] = int(args[1])
+        return None
+
+    def _parse_qos(self, pieces):
+        args = pieces[1:]
+        if not args:
+            return self._qos_text().encode()
+        if len(args) == 2 and args[0] == "trust":
+            return self._qos_trust(args[1])
+        if len(args) == 3 and args[0] == "pri" and args[1].isdigit() and args[2].isdigit():
+            return self._qos_pri(int(args[1]), int(args[2]))
+        if len(args) == 2 and args[0] in ("1p", "dscp", "queue") and re.fullmatch(r"[0-7]{8}", args[1]):
+            return self._qos_map(args[0], [int(c) for c in args[1]])
+        raise CommandError("usage: qos [trust hw|port|1p|dscp | pri <port> <0-7> | 1p|dscp|queue <8 digits 0-7>]")
+
+    def _qos_trust(self, mode):
+        if mode not in ("hw", "port", "1p", "dscp"):
+            raise CommandError("usage: qos trust hw|port|1p|dscp")
+        if mode == "hw":
+            if state["qos_saved_w"] is not None:
+                state["qos_w"] = state["qos_saved_w"]
+            return None
+        if state["qos_saved_w"] is None:
+            state["qos_saved_w"] = state["qos_w"]
+        state["qos_w"] = (state["qos_w"] & 0xFE000000) | QOS_TRUST_WORDS[mode]
+        return None
+
+    def _qos_pri(self, port, value):
+        if not (1 <= port <= PORTS and value <= 7):
+            raise CommandError("usage: qos pri <port 1-%d> <0-7>" % PORTS)
+        shift = 3 * machine_config["phys_to_log_port"][port - 1]
+        state["qos_pp"] = (state["qos_pp"] & ~(7 << shift)) | (value << shift)
+        return None
+
+    def _qos_map(self, which, digits):
+        if which == "1p":
+            state["qos_p1"] = sum(d << (4 * pcp) for pcp, d in enumerate(digits))
+        elif which == "dscp":
+            for cls, d in enumerate(digits):
+                state["qos_dscp"][cls * 8:cls * 8 + 8] = [d] * 8
+        else:
+            state["qos_qmap"] = digits
+        return None
+
+    def _qos_text(self):
+        w = state["qos_w"]
+        mode = next((m for m, v in QOS_TRUST_WORDS.items() if v == w & 0x1FFFFFF), "hw")
+        p1 = "".join(str((state["qos_p1"] >> (4 * i)) & 7) for i in range(8))
+        queue = "".join(str(v) for v in state["qos_qmap"])
+        return f"QoS trust {mode} (word 0x{w:08x}), 1p {p1}, queue {queue}"
+
+    def _api_qos(self):
+        dscp_regs = [0] * 7
+        for d, value in enumerate(state["qos_dscp"]):
+            dscp_regs[d // 10] |= (value & 7) << ((d % 10) * 3)
+        qword = sum(v << (4 * pri) for pri, v in enumerate(state["qos_qmap"]))
+        return {
+            "w": f"0x{state['qos_w']:08x}",
+            "sel": "0x00000000",
+            "pp": f"0x{state['qos_pp']:08x}",
+            "p1": f"0x{state['qos_p1']:08x}",
+            "dscp": [f"0x{r:08x}" for r in dscp_regs],
+            "ports": [
+                {"port": port, "log": log, "q": f"0x{qword:08x}"}
+                for port, log in enumerate(machine_config["phys_to_log_port"], 1)
+            ],
+        }
+
+    def _parse_snmp(self, pieces):
+        args = pieces[1:]
+        if not args:
+            onoff = "on" if state["snmp_on"] else "off"
+            return f"SNMP {onoff}, community {state['snmp_community']}".encode()
+        if args in (["on"], ["off"]):
+            state["snmp_on"] = args[0] == "on"
+            return None
+        if len(args) == 2 and args[0] == "community" and re.fullmatch(r"[A-Za-z0-9_.-]{1,16}", args[1]):
+            state["snmp_community"] = args[1]
+            return None
+        raise CommandError("usage: snmp [on|off|community <1-16 characters>]")
 
     def _api_loop(self):
         return {

@@ -212,6 +212,12 @@ var CONF_CMDS = [
     /^l2\s+static\s+[0-9a-f]{2}([:-][0-9a-f]{2}){5}\s+\d{1,4}\s+d$/i,
     /^l2\s+age\s+\d{2,5}$/,
     /^loopdet\s+(on|off)$/, /^loopdet\s+(interval|recover)\s+\d{1,4}$/,
+    /^qos\s+trust\s+(hw|port|1p|dscp)$/,
+    /^qos\s+pri\s+\d\s+[0-7]$/,
+    /^qos\s+(1p|dscp|queue)\s+[0-7]{8}$/,
+    /^psec\s+\d\s+(off|\d{1,4})$/,
+    /^snmp\s+(on|off)$/,
+    /^snmp\s+community\s+[\w.-]{1,16}$/,
     /^bw\s+(in|out)\s+\d+\s+\S+$/,
     /^storm\s+\d+\s+(bcast|mcast|ucast|umcast)\s+(off|\d+\s+(pps|kbps))$/,
 ];
@@ -228,22 +234,28 @@ function setDirty(d) {
     $("saveBtn").classList.toggle("pri", d);
 }
 
+// A command as it may appear in a message: the SNMP community is not shown
+function cmdShown(cmd) {
+    return String(cmd).replace(/^(\s*snmp\s+community\s+)\S+/i, "$1***");
+}
+
 function postCmd(cmd, quiet) {
+    var shown = cmdShown(cmd);
     return api("/cmd", {
         method: "POST",
         body: cmd
     }).then(function(r) {
         if (!r.ok) throw new Error(((r.body || "").split("\n")[0]) || t("t_rejected", {
-            c: cmd
+            c: shown
         }));
         if (isConfCmd(cmd.trim())) setDirty(true);
         if (!quiet) toast(t("t_applied", {
-            c: cmd
+            c: shown
         }), "ok");
         return r;
     }, function(e) {
         toast(e.message || t("t_failed", {
-            c: cmd
+            c: shown
         }), "err");
         throw e;
     });
@@ -373,6 +385,10 @@ var TABS = [{
     {
         id: "bw",
         icon: "M4 18a8 8 0 0116 0M12 18l4-6"
+    },
+    {
+        id: "qos",
+        icon: "M3 6h18M3 12h12M3 18h7"
     },
     {
         id: "system",
@@ -2171,7 +2187,8 @@ $("l2table").querySelectorAll("th[data-sort]").forEach(function(th) {
 });
 $("l2filter").addEventListener("input", l2Render);
 $("l2refresh").addEventListener("click", function() {
-    l2Fetch()
+    l2Fetch();
+    l2CfgLoad();
 });
 $("l2flush").addEventListener("click", function() {
     confirmModal(t("l2_flush_q"), "", function() {
@@ -2192,6 +2209,7 @@ function buildL2Static() {
 function l2CfgLoad() {
     return getJSON("/l2cfg.json").then(function(c) {
         if (document.activeElement !== $("l2age")) $("l2age").value = c.age;
+        psecRender(c.psec);
     }).catch(function() {
         toast(t("l2_failed"), "err");
     });
@@ -2227,6 +2245,243 @@ tabHooks.l2 = {
         l2Gen++
     }
 };
+
+var QOS_WORDS = {
+    port: 0x0811201,
+    "1p": 0x0811030,
+    dscp: 0x0814024
+};
+var QOS_TRUST_MASK = 0x1ffffff;
+var PSEC_OFF = 4160;
+var qosLast = null;
+var psLast = null;
+var QOS_MAP_ROWS = [
+    ["q1p", "q_1p", null],
+    ["qdscp", "q_dscp", "q_dscp_hint"],
+    ["qq", "q_queue", null]
+];
+
+function digitSelect(id, withBlank) {
+    var s = h("select", {
+        id: id,
+        class: "in sm"
+    });
+    if (withBlank) s.appendChild(h("option", {
+        value: "",
+        text: "-"
+    }));
+    for (var v = 0; v <= 7; v++) s.appendChild(h("option", {
+        value: v,
+        text: String(v)
+    }));
+    return s;
+}
+
+function qosField(word, shift) {
+    return (Number(word) >>> shift) & 7;
+}
+
+function qosTrustOf(w) {
+    var bits = Number(w) & QOS_TRUST_MASK;
+    for (var m in QOS_WORDS)
+        if (QOS_WORDS[m] === bits) return m;
+    return "hw";
+}
+
+function qosSet(el, v) {
+    if (document.activeElement !== el) el.value = v;
+}
+
+function qosBuildMaps() {
+    var tb = $("qmap").tBodies[0];
+    if (tb.rows.length) return;
+    QOS_MAP_ROWS.forEach(function(r) {
+        var tr = tb.insertRow(),
+            lab = tr.insertCell();
+        lab.appendChild(h("div", {
+            text: t(r[1])
+        }));
+        if (r[2]) lab.appendChild(h("div", {
+            class: "small mut",
+            text: t(r[2])
+        }));
+        for (var i = 0; i < 8; i++) tr.insertCell().appendChild(digitSelect(r[0] + i, false));
+    });
+}
+
+function qosBuildPorts(ports) {
+    var tb = $("qports").tBodies[0];
+    if (tb.rows.length === ports.length) return;
+    tb.innerHTML = "";
+    ports.forEach(function(p) {
+        var tr = tb.insertRow();
+        tr.insertCell().textContent = p.port;
+        tr.insertCell().appendChild(digitSelect("qpri" + p.port, true));
+    });
+}
+
+function qosDscpClass(regs, c) {
+    var vals = [];
+    for (var k = 0; k < 8; k++) {
+        var d = c * 8 + k;
+        vals.push(qosField(regs[Math.floor(d / 10)], (d % 10) * 3));
+    }
+    return vals;
+}
+
+function qosRender(j) {
+    var p1 = [],
+        q = [],
+        dscp = [],
+        mixed = false,
+        i;
+    var qword = j.ports.length ? j.ports[0].q : 0;
+    for (i = 0; i < 8; i++) {
+        p1.push(qosField(j.p1, i * 4));
+        q.push(qosField(qword, i * 4));
+    }
+    for (i = 0; i < 8; i++) {
+        var vals = qosDscpClass(j.dscp, i);
+        if (vals.some(function(v) {
+                return v !== vals[0]
+            })) mixed = true;
+        dscp.push(vals[0]);
+    }
+    qosSet($("qtrust"), qosTrustOf(j.w));
+    p1.forEach(function(v, n) {
+        qosSet($("q1p" + n), v);
+    });
+    dscp.forEach(function(v, n) {
+        qosSet($("qdscp" + n), v);
+    });
+    q.forEach(function(v, n) {
+        qosSet($("qq" + n), v);
+    });
+    $("qdmix").style.display = mixed ? "" : "none";
+    qosBuildPorts(j.ports);
+    var pri = {};
+    j.ports.forEach(function(p) {
+        var v = p.log === undefined ? null : qosField(j.pp, p.log * 3);
+        pri[p.port] = v;
+        qosSet($("qpri" + p.port), v === null ? "" : String(v));
+    });
+    qosLast = {
+        trust: qosTrustOf(j.w),
+        p1: p1.join(""),
+        dscp: dscp.join(""),
+        q: q.join(""),
+        pri: pri
+    };
+}
+
+function qosLoad() {
+    return getJSON("/qos.json").then(function(j) {
+        qosBuildMaps();
+        qosRender(j);
+    }).catch(function() {
+        toast(t("l2_failed"), "err");
+    });
+}
+
+function qosDigits(prefix) {
+    var s = "";
+    for (var i = 0; i < 8; i++) s += $(prefix + i).value;
+    return s;
+}
+
+function qosApply() {
+    if (!qosLast) return;
+    var cmds = [];
+    if ($("qtrust").value !== qosLast.trust) cmds.push("qos trust " + $("qtrust").value);
+    if (qosDigits("q1p") !== qosLast.p1) cmds.push("qos 1p " + qosDigits("q1p"));
+    if (qosDigits("qdscp") !== qosLast.dscp) cmds.push("qos dscp " + qosDigits("qdscp"));
+    if (qosDigits("qq") !== qosLast.q) cmds.push("qos queue " + qosDigits("qq"));
+    Object.keys(qosLast.pri).forEach(function(port) {
+        var v = $("qpri" + port).value;
+        if (v !== "" && Number(v) !== qosLast.pri[port]) cmds.push("qos pri " + port + " " + v);
+    });
+    if (!cmds.length) {
+        toast(t("ld_nochange"));
+        return;
+    }
+    postCmds(cmds).then(qosLoad).catch(function() {});
+}
+$("qapply").addEventListener("click", qosApply);
+$("qrefresh").addEventListener("click", function() {
+    qosLoad()
+});
+tabHooks.qos = {
+    enter: function() {
+        qosLoad()
+    }
+};
+
+function psecRow(p) {
+    var tr = $("pstable").tBodies[0].insertRow();
+    tr.insertCell().textContent = p.port;
+    tr.insertCell().appendChild(h("input", {
+        id: "psl" + p.port,
+        class: "in sm",
+        type: "number",
+        min: "1",
+        max: "4096",
+        step: "1"
+    }));
+    tr.insertCell().appendChild(h("span", {
+        id: "psc" + p.port
+    }));
+    tr.insertCell().appendChild(h("span", {
+        id: "psf" + p.port,
+        class: "badge bad",
+        text: t("ps_full"),
+        style: "display:none"
+    }));
+}
+
+function psecRender(ps) {
+    var tb = $("pstable").tBodies[0],
+        limits = {};
+    if (tb.rows.length !== ps.ports.length) {
+        tb.innerHTML = "";
+        ps.ports.forEach(psecRow);
+    }
+    ps.ports.forEach(function(p) {
+        var inp = $("psl" + p.port),
+            lim = p.limit >= PSEC_OFF ? null : p.limit;
+        limits[p.port] = lim;
+        if (document.activeElement !== inp) inp.value = lim === null ? "" : String(lim);
+        $("psc" + p.port).textContent = p.count;
+        $("psf" + p.port).style.display = p.full ? "" : "none";
+    });
+    // The action at the limit is not offered until it is measured on the switch
+    psLast = {
+        limits: limits
+    };
+}
+
+function psecApply() {
+    if (!psLast) return;
+    var cmds = [],
+        ports = Object.keys(psLast.limits);
+    for (var i = 0; i < ports.length; i++) {
+        var port = ports[i],
+            inp = $("psl" + port),
+            v = inp.value.trim(),
+            old = psLast.limits[port],
+            okRange = v === "" || (/^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 4096);
+        inp.setCustomValidity(okRange ? "" : t("ps_range"));
+        if (!inp.reportValidity()) return;
+        if (v === "") {
+            if (old !== null) cmds.push("psec " + port + " off");
+        } else if (Number(v) !== old) cmds.push("psec " + port + " " + Number(v));
+    }
+    if (!cmds.length) {
+        toast(t("ld_nochange"));
+        return;
+    }
+    postCmds(cmds).then(l2CfgLoad).catch(function() {});
+}
+$("psapply").addEventListener("click", psecApply);
 
 function buildMirror() {
     var sel = $("mport");
@@ -2896,16 +3151,24 @@ function dnsLoad() {
 
 function cfgParseKnown(txt) {
     var igmp = false,
-        syslog = false;
+        syslog = false,
+        snmp = false,
+        snmpComm = null,
+        m;
     txt.split(/\r?\n/).forEach(function(l) {
         l = l.trim();
         if (/^igmp on$/.test(l)) igmp = true;
         if (/^igmp off$/.test(l)) igmp = false;
         if (/^syslog on$/.test(l)) syslog = true;
         if (/^syslog off$/.test(l)) syslog = false;
+        if (/^snmp on$/.test(l)) snmp = true;
+        if (/^snmp off$/.test(l)) snmp = false;
+        if ((m = l.match(/^snmp community (\S+)$/))) snmpComm = m[1];
     });
     $("sy-igmp").checked = igmp;
     $("sy-syslog").checked = syslog;
+    $("sy-snmp").checked = snmp;
+    if (snmpComm !== null && document.activeElement !== $("sy-snmpcomm")) $("sy-snmpcomm").value = snmpComm;
 }
 function syModeUi() {
     var dhcp = $("sy-mode").value === "dhcp";
@@ -2981,6 +3244,32 @@ $("sy-syslog").addEventListener("change", function() {
         cmds.push("syslog on");
     } else cmds.push("syslog off");
     postCmds(cmds).catch(function() {});
+});
+var SNMP_COMM_RX = /^[\w.-]{1,16}$/;
+$("sy-snmp").addEventListener("change", function() {
+    var el = this,
+        cmds = [],
+        comm = $("sy-snmpcomm").value.trim();
+    if (el.checked && comm !== "") {
+        if (!SNMP_COMM_RX.test(comm)) {
+            toast(t("sy_snmpcomm_err"), "err");
+            el.checked = false;
+            return;
+        }
+        cmds.push("snmp community " + comm);
+    }
+    cmds.push("snmp " + (el.checked ? "on" : "off"));
+    postCmds(cmds).catch(function() {
+        el.checked = !el.checked
+    });
+});
+$("sy-snmpcomm").addEventListener("change", function() {
+    var comm = this.value.trim();
+    if (!SNMP_COMM_RX.test(comm)) {
+        toast(t("sy_snmpcomm_err"), "err");
+        return;
+    }
+    postCmds(["snmp community " + comm]).catch(function() {});
 });
 $("sy-sesstmo").addEventListener("change", function() {
     var v = +this.value;
@@ -3358,8 +3647,11 @@ var CONF_OVERWRITE = [
     /^stp\s+(port\s+\d{1,2}|lag\s+[1-4])\s+(edge|cost|prio|guard|filter|p2p)\b/,
     /^igmp\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
     /^l2 static [0-9a-f:]{17} \d{1,4}/, /^l2 age\b/, /^loopdet (interval|recover)\b/,
+    /^qos trust\b/, /^qos pri \d\b/, /^qos (1p|dscp|queue)\b/,
+    /^psec \d\b/,
+    /^snmp community\b/,
 ];
-var CONF_TOGGLE = [/^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/, /^(loopdet)\s+(on|off)$/];
+var CONF_TOGGLE = [/^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/, /^(loopdet)\s+(on|off)$/, /^(snmp)\s+(on|off)$/];
 
 function mergeConf(base, texts) {
     var conf = base.slice();
