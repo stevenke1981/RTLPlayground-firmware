@@ -72,7 +72,9 @@ void snmp_parse(void) __banked __reentrant
 			return;
 		}
 		if (!snmp_start()) {
-			print_string("Failed to create a new UDP socket\n");
+			/* an error, so that /cmd fails and the line is not stored */
+			err_status = ERR_INVALID_ARGUMENT;
+			print_string("Error: no free UDP socket for SNMP\n");
 			return;
 		}
 		print_string("Started SNMP on UDP port 161\n");

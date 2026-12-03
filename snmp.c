@@ -308,18 +308,24 @@ static uint8_t code_len(__code const char *s, uint8_t max)
 /* Unsigned INTEGER, Counter, Gauge or TimeTicks in minimal big-endian form. */
 static void enc_uint(uint8_t tag, __xdata uint32_t v)
 {
-	uint8_t n = 4, i, b;
+	/* static: values kept across enc_u8() would take direct RAM */
+	static __xdata uint8_t t, n, i;
+	static __xdata uint8_t be[4];	/* v, most significant byte first */
 
-	while (n > 1 && ((v >> (8 * (n - 1))) & 0xff) == 0)
+	t = tag;
+	be[0] = v >> 24;
+	be[1] = v >> 16;
+	be[2] = v >> 8;
+	be[3] = v;
+	n = 4;
+	while (n > 1 && be[4 - n] == 0)
 		n--;
-	if ((v >> (8 * n - 1)) & 1)	/* a set top bit reads as negative: add a zero octet */
+	if (be[4 - n] & 0x80)	/* a set top bit reads as negative: add a zero octet */
 		n++;
-	enc_u8(tag);
+	enc_u8(t);
 	enc_u8(n);
-	for (i = n; i > 0; i--) {
-		b = (i > 4) ? 0 : (uint8_t)(v >> (8 * (i - 1)));
-		enc_u8(b);
-	}
+	for (i = n; i > 0; i--)
+		enc_u8(i > 4 ? 0 : be[4 - i]);
 }
 
 /* Opens a constructed element with a 3-byte length; returns its offset for patch(). */
