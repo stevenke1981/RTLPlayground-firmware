@@ -527,7 +527,7 @@ def check_snmp(sw, log, args):
             walked.append(r["vbs"][0])
         log.result("walk", len(walked) > 10, f"{len(walked)} objects in {time.monotonic() - t0:.1f} s")
         for o, _, v in walked:
-            if not o.startswith("1.3.6.1.2.1.2.2.1.") or o.split(".")[10] in ("1", "2", "3", "5", "8"):
+            if not o.startswith("1.3.6.1.2.1.2.2.1.") or o.split(".")[9] in ("1", "2", "3", "5", "8"):
                 log(f"    {o} = {v}")
         rb = c2.request(Snmp.BULK, [sys_oid], reps=(0, 10))
         log.result("v2c GETBULK", bool(rb and rb["err"] == 0 and rb["vbs"]),
