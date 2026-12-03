@@ -10,6 +10,7 @@ extern __xdata char sfp_module_serial[2][17];
 extern __xdata uint8_t sfp_options[2];
 extern __xdata uint8_t sfp_speed[2];
 extern __xdata uint8_t sfp_quirks[2];
+extern __xdata uint8_t sfp_wake_pending[2];
 
 bool sfp_print_info(uint8_t sfp) __banked;
 bool sfp_read_field(__xdata char *dst, uint8_t sfp, uint8_t start, uint8_t length) __banked __reentrant;

@@ -3,6 +3,15 @@
 #include "rtl837x_sfr.h"
 #include "rtl837x_regs.h"
 #include "machine.h"
+#include "sfp.h"
+
+extern volatile __xdata uint32_t ticks;
+
+/* An I2C read of up to 16 bytes takes about 2 ms at 100 kHz. Give up after
+ * 4 ticks (more than 90 ms): a module half way into its cage can hold the
+ * bus, and an endless wait there stalls the whole switch. */
+#define I2C_TIMEOUT_TICKS	4
+static __xdata uint8_t i2c_t0;
 
 extern __code const struct machine machine;
 extern __xdata uint8_t sfr_data[4];
@@ -131,6 +140,12 @@ bool sfp_read_block(uint8_t slot, uint8_t reg, uint8_t len) __banked __reentrant
 	if (len > 15)
 		return false;
 
+	/* Not while the module is out of its cage, or still in the settle time
+	 * after insertion that handle_sfp() waits out before its own reads */
+	if (gpio_pin_test(machine.sds_settings[slot].sds_settings_t.sfp.pin_detect)
+	    || sfp_wake_pending[slot])
+		return false;
+
 	dev = (reg & 0x80) ? 0x51 : 0x50;	// 0x51 holds the diagnostics, 0x50 the module data
 	reg &= 0x7f;
 
@@ -141,8 +156,13 @@ bool sfp_read_block(uint8_t slot, uint8_t reg, uint8_t len) __banked __reentrant
 		  (dev >> 5) | machine.sds_settings[slot].sds_settings_t.sfp.i2c,
 		  ((dev << 3) & 0xff) | 0x1);
 
+	i2c_t0 = (uint8_t)ticks;
 	do {
 		reg_read(RTL837X_REG_I2C_CTRL);
+		if ((uint8_t)((uint8_t)ticks - i2c_t0) >= I2C_TIMEOUT_TICKS) {
+			print_string("SFP: I2C timeout\n");
+			return false;
+		}
 	} while (SFR_DATA_0 & 0x1);
 
 	if (SFR_DATA_0 & 0x2)
