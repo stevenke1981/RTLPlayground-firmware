@@ -58,7 +58,7 @@ jobs:
             echo "| stack available | $(sed -rn 's/.*[Ss]tack starts at.* with ([0-9]+) bytes available.*/\1/p' "$out/rtlplayground.mem") |"
             for f in "$out"/html_min/*; do echo "| web $(basename "$f") gz | $(gzip -9c "$f" | wc -c) |"; done
           } | tee -a "$GITHUB_STEP_SUMMARY"
-          mkdir -p buildinfo && cp "$out"/rtlplayground.map "$out"/rtlplayground.mem buildinfo/
+          mkdir -p buildinfo && cp "$out"/rtlplayground.map "$out"/rtlplayground.mem buildinfo/ && cp "$out"/*.asm buildinfo/
 
       # A direct call into another code bank links but crashes at run time
       - name: Bank-crossing lint and stack check
