@@ -2803,6 +2803,8 @@ function getText(p) {
 }
 
 var CONF_CMDS = [
+    // unicast only (low bit of the first byte clear), as parse_mac_cmd() requires
+    /^mac\s+[0-9a-f][02468ace]([:-][0-9a-f]{2}){5}$/i,
     /^ip\s+(\d{1,3}\.){3}\d{1,3}$/,
     /^ip\s+dhcp$/,
     /^gw\s+(\d{1,3}\.){3}\d{1,3}$/,
@@ -5490,7 +5492,7 @@ tabHooks.system = {
 };
 
 var CONF_OVERWRITE = [
-    /^ip\b/, /^gw\b/, /^netmask\b/, /^hostname\b/,
+    /^mac\b/, /^ip\b/, /^gw\b/, /^netmask\b/, /^hostname\b/,
     /^syslog\s+ip\b/, /^syslog\s+port\b/, /^dns\s+server\b/, /^passwd\b/, /^session\b/,
     /^ntp\s+server\b/, /^ntp\s+interval\b/, /^ntp\s+timezone\b/, /^ntp\s+dst\b/,
     /^vlan\s+\d{1,4}\s+mgmt$/, /^vlan\s+\d{1,4}(?!\s+mgmt\b)/,
