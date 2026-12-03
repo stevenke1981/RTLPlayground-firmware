@@ -66,6 +66,14 @@ jobs:
           echo "asm files: $(find output/"$MACHINE" -name '*.asm' | wc -l)"
           python3 tools/bank_lint.py "output/$MACHINE" --stack-min 140
 
+      # When the link fails the steps above do not run; the .asm files still
+      # show where the internal RAM went
+      - name: Keep the .asm files of a failed build
+        if: failure()
+        run: |
+          mkdir -p buildinfo
+          find output/"$MACHINE" -name '*.asm' -exec cp -t buildinfo/ {} + || true
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
