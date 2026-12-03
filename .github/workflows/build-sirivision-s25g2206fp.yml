@@ -1,0 +1,53 @@
+name: Build SIRIVISION_S25G2206FP_V1_1 images
+
+on:
+  push:
+    branches: ['build/sirivision-s25g2206fp']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MACHINE: SIRIVISION_S25G2206FP_V1_1
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: debian:trixie
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install dependencies
+        run: |
+          apt update
+          apt install -y make gcc g++ pkg-config bison flex libboost-dev patch bzip2 curl ca-certificates xxd jq python-is-python3 libjson-c-dev zlib1g-dev git
+
+      - name: Cache the patched SDCC
+        uses: actions/cache@v4
+        with:
+          path: toolchain
+          key: sdcc-${{ hashFiles('sdcc/*') }}
+
+      - name: Build firmware image (direct flash / RTLPlayground upgrade)
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          make CI=1 MACHINE="$MACHINE"
+
+      - name: Build OEM web upgrade image
+        run: make -C installer
+
+      - name: Collect images and checksums
+        run: |
+          mkdir -p dist
+          cp output/"$MACHINE"/rtlplayground-*.bin dist/
+          cp installer/output/rtlplayground_oem_upgrade.bin dist/rtlplayground_oem_upgrade-"$MACHINE".bin
+          cd dist && sha256sum *.bin | tee SHA256SUMS && ls -l
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rtlplayground-${{ env.MACHINE }}
+          path: dist/
+          if-no-files-found: error
