@@ -491,7 +491,7 @@ static void mib_put_sys(uint8_t col)
 		enc_u8(0);
 		break;
 	case 2:		/* sysUpTime, hundredths of a second */
-		enc_uint(BER_TICKS, reg_value(RTL837X_REG_SEC_COUNTER) * 100UL);
+		enc_uint(BER_TICKS, sys_uptime * 100UL);
 		break;
 	case 3:		/* sysContact, empty */
 		enc_u8(BER_STR);

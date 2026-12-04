@@ -736,7 +736,7 @@ int main(void)
 	h->srcport = HTONS(PEER_PORT);
 
 	hw_reset();
-	hw_reg_set(RTL837X_REG_SEC_COUNTER, 12345);		/* 123.45 s uptime */
+	sys_uptime = 12345;					/* 12345 s uptime */
 	hw_counter_set(4, 0, 0x80000005ULL);			/* ifIndex 1 = logical 4 */
 	hw_reg_set(RTL837X_REG_LINKS, 0x520000);		/* logical 4: 1G, logical 5: 2.5G */
 	link_mask = (1 << 4) | (1 << 5);			/* ifIndex 1 and 2 up, 3 down */

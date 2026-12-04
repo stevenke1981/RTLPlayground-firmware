@@ -155,6 +155,7 @@ __bit cmd_available;
 // Last known state of the SFP detection/Loss of Signal pins
 __xdata bool button_last;
 __xdata uint8_t button_sec_counter_last;
+__xdata uint32_t sys_uptime;
 volatile __bit tx_buf_empty;
 
 
@@ -875,15 +876,7 @@ void cpy_4(__xdata uint8_t dest[], __xdata uint8_t source[])
 
 void read_reg_timer(__xdata uint32_t * tmr)
 {
-	uint8_t * val = (uint8_t *)tmr;
-	SFR_REG_ADDR_U16 = RTL837X_REG_SEC_COUNTER;
-	SFR_EXEC_GO = SFR_EXEC_READ_REG;
-	do {
-	} while (SFR_EXEC_STATUS != 0);
-	*val++ = SFR_DATA_0;
-	*val++ = SFR_DATA_8;
-	*val++ = SFR_DATA_16;
-	*val = SFR_DATA_24;
+	*tmr = sys_uptime;
 }
 
 
@@ -1098,10 +1091,9 @@ void handle_button(void)
 	if (button_last != button_pressed)
 	{
 		print_string(button_pressed ? "Button pressed\n" : "Button released\n");
-		reg_read_m(RTL837X_REG_SEC_COUNTER);
-		uint8_t diff_sec_counter = sfr_data[3] - button_sec_counter_last;
+		uint8_t diff_sec_counter = (uint8_t)sys_uptime - button_sec_counter_last;
 		button_last = button_pressed;
-		button_sec_counter_last = sfr_data[3];
+		button_sec_counter_last = (uint8_t)sys_uptime;
 
 		if (!button_pressed)
 		{
@@ -1212,30 +1204,10 @@ static void handle_tick(void)
 {
 	if (timer_expired(&second)) {
 		timer_reset(&second);
-		reg_read_m(RTL837X_REG_SEC_COUNTER);
-		uint8_t v = sfr_data[3];
 #ifdef DEBUG
 		print_string("  Tick counter: "); print_long(ticks); write_char('\n');
 #endif
-		v++;
-		sfr_data[3] = v;
-		if (!v) {
-			v = sfr_data[2];
-			v++;
-			sfr_data[2] = v;
-			if (!v) {
-				v = sfr_data[1];
-				v++;
-				sfr_data[1] = v;
-				if (!v) {
-					v = sfr_data[0];
-					v++;
-					sfr_data[0] = v;
-				}
-			}
-		}
-		reg_write_m(RTL837X_REG_SEC_COUNTER);
-		reg_read_m(RTL837X_REG_SEC_COUNTER);
+		sys_uptime++;
 
 		// Check for button presses once a second
 		handle_button();
@@ -1635,6 +1607,7 @@ unsigned char __sdcc_external_startup(void)
 void main(void)
 {
 	ticks = 0;
+	sys_uptime = 0;
 	dhcp_state.state = DHCP_OFF;
 	sbuf_ptr = 0;
 

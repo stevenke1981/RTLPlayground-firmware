@@ -34,6 +34,7 @@
 #include <test/hw_mock.h>
 
 uint8_t sfr_data[4];
+uint32_t sys_uptime;
 unsigned long hw_reads, hw_writes;
 
 static uint32_t      regfile[0x10000];

@@ -201,6 +201,10 @@ bool strstart(__xdata const uint8_t *a, __code const uint8_t *b);
 bool strstart_x(__xdata const uint8_t *a, __xdata const uint8_t *b);
 void tcpip_output(void);
 void get_random_32(void);
+/* Seconds since boot, counted by the main loop. RTL837X_REG_SEC_COUNTER is
+ * not used: on the RTL8372N it stops holding values after an SFP module
+ * change, which froze uptime and session expiry at 0. */
+extern __xdata uint32_t sys_uptime;
 void read_reg_timer(__xdata uint32_t * tmr);
 bool gpio_pin_test(uint8_t pin);
 void set_sys_led_state(uint8_t state);

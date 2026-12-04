@@ -2412,9 +2412,7 @@ void health_show(void) __banked
 	__xdata uint8_t i;
 
 	print_string("up ");
-	reg_read_m(RTL837X_REG_SEC_COUNTER);
-	print_byte(sfr_data[0]); print_byte(sfr_data[1]);
-	print_byte(sfr_data[2]); print_byte(sfr_data[3]);
+	print_long(sys_uptime);
 	print_string(" ticks ");
 	print_long(ticks);
 	print_string(" loops ");
